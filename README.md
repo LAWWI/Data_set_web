@@ -29,6 +29,9 @@ Built for the Verdict senior project (CE69-30). React 19 + TypeScript + Tailwind
 ถ้าขั้นไหนแดง ขั้นถัดไปจะไม่รัน จึงไม่มีโค้ดที่เทสต์ไม่ผ่านขึ้นเว็บ
 `vercel.json` ปิดการ deploy อัตโนมัติของ Vercel เองไว้ เว็บจะขึ้นผ่าน workflow นี้ทางเดียว
 Dependabot (`.github/dependabot.yml`) จะเปิด PR อัปเดตแพ็กเกจและ action ทุกสัปดาห์ และต้องผ่าน CI เหมือนกัน
+`.github/workflows/dependabot-auto-merge.yml` สั่ง auto-merge ให้เฉพาะ PR ของ Dependabot ที่เป็นอัปเดตย่อย (minor, patch)
+GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่บังคับในข้อ 5–6 ด้านล่างผ่านครบแล้วเท่านั้น อัปเดตเวอร์ชันใหญ่ (major) และ PR ที่คนเปิดยังต้อง merge เอง
+การ merge แบบอัตโนมัติไม่สั่ง deploy เว็บจริงรอบใหม่ (GitHub ไม่รัน workflow ต่อจาก token ของ Actions) เว็บจริงจะอัปเดตตอน merge ครั้งถัดไปที่คนกดเอง
 
 ### ตั้งค่า CI/CD ครั้งแรก (ทำครั้งเดียว)
 1. สร้าง token: Vercel → รูปโปรไฟล์ → Account Settings → Tokens → Create Token (ตั้งชื่อเช่น `github-actions`, scope เลือกทีมของโปรเจกต์) → คัดลอกเก็บไว้
@@ -45,7 +48,10 @@ Dependabot (`.github/dependabot.yml`) จะเปิด PR อัปเดต�
    - Target: branch `main`
    - เปิด **Require a pull request before merging**
    - เปิด **Require status checks to pass** แล้วเพิ่ม `Lint and type check`, `Tests`, `Build`
+   - จำนวน approval ที่บังคับ (Required approvals) ให้เป็น 0 ไม่งั้น auto-merge ของ Dependabot จะรอไปตลอด
    - ถ้าต้องการกดอนุมัติก่อนขึ้นเว็บจริง: Settings → Environments → `production` → Required reviewers ใส่ชื่อตัวเอง
+6. เปิด auto-merge: GitHub repo → Settings → General → หัวข้อ Pull Requests → ติ๊ก **Allow auto-merge**
+   (ถ้าไม่มีกฎในข้อ 5 GitHub จะ merge ทันทีโดยไม่รอเทสต์ จึงต้องทำข้อ 5 ก่อน)
 
 ก่อนใส่ secret ขั้น Deploy จะแดงพร้อมข้อความว่าขาด secret ตัวไหน ขั้นอื่นไม่กระทบ
 
