@@ -33,7 +33,7 @@ it('admin page loads rows with key and builds CSVs', async () => {
   const lab = (await blobs[3].text()).replace('\uFEFF', '').split('\r\n')
   const clean = (await blobs[4].text()).trim().split('\n').map(l => JSON.parse(l))
   expect(jl).toHaveLength(2 * TOTAL_SPEAKERS)
-  expect(jl.filter(j => j.output === 'Yes.')).toHaveLength(2 * 8)
+  expect(jl.filter(j => j.output === 'Yes.')).toHaveLength(2 * (Object.keys(SCENE_SPEAKERS).length - 1))
   expect(jl.filter(j => j.meta.quality_ok === false)).toHaveLength(TOTAL_SPEAKERS)
   expect(jl.filter(j => j.meta.basis === 'none_of_these')).toHaveLength(2 * SCENE_SPEAKERS.party_bring)
   expect(clean).toHaveLength(TOTAL_SPEAKERS)

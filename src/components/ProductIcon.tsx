@@ -56,7 +56,7 @@ export function ProductIcon({ icon, tone }: { icon: string; tone: string }) {
         return <path d="M32 6c10 14 16 22 16 32a16 16 0 0 1-32 0c0-10 6-18 16-32z" fill={tone} {...s} />
       case 'feat_battery':
         return <><rect x="8" y="20" width="44" height="24" rx="4" fill="#fff" {...s} /><rect x="52" y="27" width="5" height="10" rx="1" fill={ink} /><rect x="12" y="24" width="36" height="16" rx="2" fill={tone} /></>
-      case 'feat_mic':
+      case 'feat_mic': case 'mic':
         return <><rect x="24" y="8" width="16" height="30" rx="8" fill={tone} {...s} /><path d="M16 30a16 16 0 0 0 32 0M32 46v10M24 56h16" fill="none" {...s} /></>
       case 'feat_link':
         return <><rect x="6" y="20" width="22" height="24" rx="5" fill={tone} {...s} /><rect x="36" y="20" width="22" height="24" rx="5" fill={tone} {...s} /><path d="M28 32h8" {...s} strokeDasharray="2 3" /><circle cx="17" cy="32" r="5" fill="#fff" {...s} /><circle cx="47" cy="32" r="5" fill="#fff" {...s} /></>
@@ -96,6 +96,16 @@ export function ProductIcon({ icon, tone }: { icon: string; tone: string }) {
         return <><path d="M20 6h24v30H20z" fill={tone} {...s} /><rect x="14" y="34" width="36" height="8" rx="3" fill={tone} {...s} /><path d="M32 42v8M20 56l12-6 12 6M10 26v8M54 26v8" fill="none" {...s} /></>
       case 'balloon':
         return <><ellipse cx="24" cy="22" rx="12" ry="15" fill={tone} {...s} /><ellipse cx="42" cy="26" rx="11" ry="14" fill="#ffc845" {...s} /><path d="M24 37c2 8-4 12 0 20M42 40c-2 8 4 10 0 17" fill="none" {...s} /></>
+      case 'guitar':
+        return <><path d="M46 10l8 8-14 14" fill="none" {...s} strokeWidth={4} /><path d="M38 30a10 10 0 0 0-14-2 9 9 0 0 1-8 8 11 11 0 1 0 14 14 9 9 0 0 1 8-8 10 10 0 0 0 0-12z" fill={tone} {...s} /><circle cx="27" cy="39" r="4" fill="#fff" {...s} /></>
+      case 'glove':
+        return <><path d="M18 56V30l-4-8a4 4 0 0 1 7-3l3 6V10a4 4 0 0 1 8 0v14V8a4 4 0 0 1 8 0v16-12a4 4 0 0 1 8 0v30c0 8-6 14-14 14z" fill={tone} {...s} /><path d="M20 46h26" {...s} /></>
+      case 'block':
+        return <><path d="M10 26l22-10 22 10v18L32 54 10 44z" fill={tone} {...s} /><path d="M10 26l22 10 22-10M32 36v18" fill="none" {...s} /></>
+      case 'goggles':
+        return <><path d="M4 30h6M54 30h6" {...s} /><rect x="10" y="20" width="20" height="20" rx="9" fill={tone} {...s} /><rect x="34" y="20" width="20" height="20" rx="9" fill={tone} {...s} /><path d="M30 30h4" {...s} /><circle cx="20" cy="30" r="5" fill="#fff" /><circle cx="44" cy="30" r="5" fill="#fff" /></>
+      case 'helmet':
+        return <><path d="M8 40a24 22 0 0 1 48 0z" fill={tone} {...s} /><path d="M20 22l4 10M32 18v14M44 22l-4 10" fill="none" stroke="#fff" strokeWidth={3} /><path d="M8 40h48M16 40v8a6 6 0 0 0 6 6h4" fill="none" {...s} /></>
       case 'swatch':
         return <><rect x="8" y="8" width="48" height="48" rx="12" fill={tone} {...s} /><path d="M16 44c8-4 24-4 32 0" fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={3} strokeLinecap="round" /></>
       case 'rug':

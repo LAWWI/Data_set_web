@@ -7,7 +7,11 @@ import { SPEAKER_BY_ID, speakerText, type Round } from '../data/products'
 import type { Pick } from '../components/Products'
 
 export type Basis = 'picked' | 'not_picked' | 'none_of_these' | 'other_item'
-export interface Label { round: string; kind: string; item: string; label: 'Yes' | 'No'; basis: Basis; ms: number }
+export interface Label {
+  round: string; kind: string; item: string; label: 'Yes' | 'No'; basis: Basis; ms: number
+  /** Steps with a music item: whether it was swapped in for this person (absent in other steps and older rows). */
+  music?: boolean
+}
 
 export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
   const out: Label[] = []
@@ -19,7 +23,8 @@ export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
       if (!o.isSpeaker) continue
       const yes = o.id === p.picked
       const basis: Basis = yes ? 'picked' : none ? 'none_of_these' : p.picked_is_speaker ? 'not_picked' : 'other_item'
-      out.push({ round: r.id, kind: r.kind, item: o.id, label: yes ? 'Yes' : 'No', basis, ms: p.ms })
+      const music = typeof p.music === 'boolean' ? { music: p.music } : {}
+      out.push({ round: r.id, kind: r.kind, item: o.id, label: yes ? 'Yes' : 'No', basis, ms: p.ms, ...music })
     }
   }
   return out
@@ -28,7 +33,7 @@ export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
 type Row = Record<string, any>
 
 export const LABEL_COLUMNS = ['response_id', 'created_at', 'mbti_type', 'age_range', 'round', 'round_kind', 'item_id', 'item_name',
-  'type', 'style', 'sound', 'price', 'feature', 'use', 'size', 'color', 'price_thb', 'label', 'like', 'basis', 'round_ms',
+  'type', 'style', 'sound', 'price', 'feature', 'use', 'size', 'color', 'price_thb', 'label', 'like', 'basis', 'round_ms', 'music_variant',
   'attention_passed', 'median_pick_ms', 'none_rounds', 'quality_flags', 'quality_ok']
 
 const flagText = (r: Row) => ((r.quality_flags ?? []) as string[]).join('|')
@@ -40,7 +45,7 @@ export function labelRows(rows: Row[]): Row[] {
     if (!s) continue
     out.push({ response_id: r.id, created_at: r.created_at, mbti_type: r.mbti_type, age_range: r.age_range, round: l.round, round_kind: l.kind,
       item_id: s.id, item_name: s.name, type: s.type, style: s.style, sound: s.sound, price: s.price, feature: s.feature, use: s.use, size: s.size, color: s.color,
-      price_thb: s.thb, label: l.label, like: l.label === 'Yes' ? 1 : 0, basis: l.basis ?? '', round_ms: l.ms ?? '',
+      price_thb: s.thb, label: l.label, like: l.label === 'Yes' ? 1 : 0, basis: l.basis ?? '', round_ms: l.ms ?? '', music_variant: l.music === undefined ? '' : l.music ? 1 : 0,
       attention_passed: r.attention_passed, median_pick_ms: r.median_pick_ms, none_rounds: r.none_rounds,
       quality_flags: flagText(r), quality_ok: r.quality_ok })
   }
@@ -76,7 +81,7 @@ export function toJsonl(rows: Row[]): string {
         instruction: INSTRUCTION,
         input: `User personality (MBTI): ${r.mbti_type}\nUser Preference: ${liked.join(', ') || 'none'}\nUser Unpreference: ${notLiked.join(', ') || 'none'}\nWhether the user will like the target speaker "${speakerText(s)}"?`,
         output: t.label === 'Yes' ? 'Yes.' : 'No.',
-        meta: { response_id: r.id, round: t.round, round_kind: t.kind, item_id: s.id, basis: t.basis, round_ms: t.ms,
+        meta: { response_id: r.id, round: t.round, round_kind: t.kind, item_id: s.id, basis: t.basis, round_ms: t.ms, music_variant: t.music ?? null,
           attention_passed: r.attention_passed, median_pick_ms: r.median_pick_ms, quality_flags: r.quality_flags ?? [], quality_ok: r.quality_ok },
       }))
     }

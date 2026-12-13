@@ -1,27 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ACTIVITIES, AGE_RANGES, NONE_ID, SCREENS, screenShows, type Option, type Round } from '../data/products'
+import { useEffect, useRef, useState } from 'react'
+import { ACTIVITIES, AGE_RANGES, NONE_ID, resolveRound, SCREENS, screenShows, type Option, type Round } from '../data/products'
 import { ITEM_BY_ID, ITEMS } from '../data/questions'
 import { leanOf, type QuizAnswer } from '../lib/mbti'
 import { PickStep, type Pick } from './Products'
 import { ProductIcon } from './ProductIcon'
 import { Button, Shell } from './ui'
 
-const shuffle = <T,>(a: T[]): T[] => {
-  const r = [...a]
-  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]] }
-  return r
-}
-
 const SCALE = [1, 2, 3, 4, 5]
 
-/** The whole test: 8 activities, each mixing personality items with things to pick. */
+/**
+ * The whole test: 8 activities, each mixing personality items with things to pick.
+ * Pick steps can build on earlier picks (resolveRound), so each step is worked out from the picks made before it.
+ */
 export function Journey({ rounds, onDone, saving, error }: {
   rounds: Round[]
-  onDone: (answers: QuizAnswer[], picks: Pick[], age: string | null) => void
+  onDone: (answers: QuizAnswer[], picks: Pick[], age: string | null, shown: Round[]) => void
   saving: boolean
   error: string | null
 }) {
-  const orders = useMemo(() => Object.fromEntries(rounds.map(r => [r.id, r.kind === 'ask' ? r.options : shuffle(r.options)])), [rounds])
   const [idx, setIdx] = useState(0)
   const [answers, setAnswers] = useState<Record<string, QuizAnswer>>({})
   const [picks, setPicks] = useState<Record<string, Pick>>({})
@@ -36,10 +32,17 @@ export function Journey({ rounds, onDone, saving, error }: {
   // next / previous screen that shows (a "listen with what?" step is skipped after "I don't listen")
   const forward = (ps = picks) => { let i = idx + 1; while (!shows(i, ps)) i++; return i }
   const backward = () => { let i = idx - 1; while (i > 0 && !shows(i)) i--; return Math.max(i, 0) }
+  // a pick step as this person sees it, given the picks on the steps before it
+  const view = (i: number, ps = picks): Round => {
+    const sc = SCREENS[i] as Extract<typeof SCREENS[number], { type: 'pick' }>
+    const before = SCREENS.slice(0, i).flatMap(x => (x.type === 'pick' && ps[x.round] ? [ps[x.round]] : []))
+    return resolveRound(rounds.find(r => r.id === sc.round)!, before, rounds)
+  }
   const back = idx > 0 ? <button className="mt-6 min-h-11 text-sm text-ink/60 underline" onClick={() => setIdx(backward())}>ย้อนกลับ</button> : null
 
   if (!screen) {
-    const showing = new Set(SCREENS.filter((x, i) => x.type === 'pick' && shows(i)).map(x => (x as { round: string }).round))
+    const shownRounds = SCREENS.flatMap((x, i) => (x.type === 'pick' && shows(i) ? [view(i)] : []))
+    const showing = new Set(shownRounds.map(r => r.id))
     const ordered = rounds.map(r => picks[r.id]).filter(p => p && showing.has(p.round))
     const quiz = ITEMS.map(i => answers[i.id]).filter(Boolean)
     return (
@@ -53,7 +56,7 @@ export function Journey({ rounds, onDone, saving, error }: {
           ))}
         </div>
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Button onClick={() => onDone(quiz, ordered, age)} disabled={saving}>{saving ? 'กำลังบันทึก…' : 'ดูผลบุคลิกภาพของฉัน'}</Button>
+          <Button onClick={() => onDone(quiz, ordered, age, shownRounds)} disabled={saving}>{saving ? 'กำลังบันทึก…' : 'ดูผลบุคลิกภาพของฉัน'}</Button>
           <Button variant="ghost" onClick={() => setIdx(backward())} disabled={saving}>ย้อนกลับ</Button>
         </div>
         {error ? <p className="mt-4 rounded-xl bg-coral/10 p-3 text-coral" role="alert">{error}</p> : null}
@@ -125,13 +128,13 @@ export function Journey({ rounds, onDone, saving, error }: {
     )
   }
 
-  const round = rounds.find(r => r.id === screen.round)!
+  const round = view(idx)
   const choose = (o: Option | null) => {
     const ms = Math.round(performance.now() - shownAt.current)
-    const order = orders[round.id]
     const next = { ...picks, [round.id]: {
-      round: round.id, kind: round.kind, activity: round.activity, field: round.field ?? null, shown: order.map(x => x.id),
+      round: round.id, kind: round.kind, activity: round.activity, field: round.field ?? null, shown: round.options.map(x => x.id),
       picked: o ? o.id : NONE_ID, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms,
+      ...(round.link ? { built_on: round.builtOn ?? null } : {}), ...(round.musicSwap ? { music: round.music ?? null } : {}),
     } }
     setPicks(next)
     setIdx(forward(next))
@@ -139,7 +142,7 @@ export function Journey({ rounds, onDone, saving, error }: {
   return (
     <Shell step={idx + 1} total={total}>
       {label}
-      <PickStep round={round} order={orders[round.id]} chosen={picks[round.id]?.picked} onChoose={choose} />
+      <PickStep round={round} order={round.options} chosen={picks[round.id]?.picked} onChoose={choose} />
       {back}
     </Shell>
   )
