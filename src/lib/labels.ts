@@ -28,7 +28,7 @@ export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
 type Row = Record<string, any>
 
 export const LABEL_COLUMNS = ['response_id', 'created_at', 'mbti_type', 'age_range', 'round', 'round_kind', 'item_id', 'item_name',
-  'type', 'style', 'sound', 'price', 'feature', 'use', 'price_thb', 'label', 'like', 'basis', 'round_ms',
+  'type', 'style', 'sound', 'price', 'feature', 'use', 'size', 'color', 'price_thb', 'label', 'like', 'basis', 'round_ms',
   'attention_passed', 'median_pick_ms', 'none_rounds', 'quality_flags', 'quality_ok']
 
 const flagText = (r: Row) => ((r.quality_flags ?? []) as string[]).join('|')
@@ -39,7 +39,7 @@ export function labelRows(rows: Row[]): Row[] {
     const s = SPEAKER_BY_ID[l.item]
     if (!s) continue
     out.push({ response_id: r.id, created_at: r.created_at, mbti_type: r.mbti_type, age_range: r.age_range, round: l.round, round_kind: l.kind,
-      item_id: s.id, item_name: s.name, type: s.type, style: s.style, sound: s.sound, price: s.price, feature: s.feature, use: s.use,
+      item_id: s.id, item_name: s.name, type: s.type, style: s.style, sound: s.sound, price: s.price, feature: s.feature, use: s.use, size: s.size, color: s.color,
       price_thb: s.thb, label: l.label, like: l.label === 'Yes' ? 1 : 0, basis: l.basis ?? '', round_ms: l.ms ?? '',
       attention_passed: r.attention_passed, median_pick_ms: r.median_pick_ms, none_rounds: r.none_rounds,
       quality_flags: flagText(r), quality_ok: r.quality_ok })
@@ -55,16 +55,21 @@ export function cleanRows(rows: Row[]): Row[] {
     .map(r => ({ ...r, speaker_labels: ((r.speaker_labels ?? []) as Label[]).filter(l => l.basis !== 'other_item') }))
 }
 
-/** One JSON line per shown speaker, in the instruction / input / output layout used by TALLRec-style tuning. */
+/**
+ * One JSON line per shown speaker, in the instruction / input / output layout used by TALLRec-style tuning.
+ * No answer leak: the user's history in the input comes only from OTHER steps, never from the step the
+ * target speaker was shown in. Every step has exactly one pick, so if same-step speakers were in the history,
+ * the length of the liked list (or seeing the step's winner there) would give the label away. With this rule,
+ * every speaker of one step gets the same history, so the input differs only by the target speaker.
+ */
 export function toJsonl(rows: Row[]): string {
   const lines: string[] = []
+  const uniq = (xs: Label[]) => [...new Set(xs.map(x => x.item))].map(id => `"${speakerText(SPEAKER_BY_ID[id])}"`)
   for (const r of rows) {
-    const labels = (r.speaker_labels ?? []) as Label[]
-    labels.forEach((t, i) => {
+    const labels = ((r.speaker_labels ?? []) as Label[]).filter(l => SPEAKER_BY_ID[l.item])
+    for (const t of labels) {
       const s = SPEAKER_BY_ID[t.item]
-      if (!s) return
-      const others = labels.filter((_, j) => j !== i && labels[j].item !== t.item)
-      const uniq = (xs: Label[]) => [...new Set(xs.map(x => x.item))].map(id => `"${speakerText(SPEAKER_BY_ID[id])}"`)
+      const others = labels.filter(o => o.round !== t.round && o.item !== t.item)
       const liked = uniq(others.filter(o => o.label === 'Yes'))
       const notLiked = uniq(others.filter(o => o.label === 'No' && !others.some(y => y.item === o.item && y.label === 'Yes')))
       lines.push(JSON.stringify({
@@ -74,7 +79,7 @@ export function toJsonl(rows: Row[]): string {
         meta: { response_id: r.id, round: t.round, round_kind: t.kind, item_id: s.id, basis: t.basis, round_ms: t.ms,
           attention_passed: r.attention_passed, median_pick_ms: r.median_pick_ms, quality_flags: r.quality_flags ?? [], quality_ok: r.quality_ok },
       }))
-    })
+    }
   }
   return lines.join('\n') + (lines.length ? '\n' : '')
 }

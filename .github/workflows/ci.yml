@@ -1,0 +1,67 @@
+# Tests and builds the dataset web on every pull request and every push to main.
+# A failing test fails this check, so a pull request shows a red ✗ until it is fixed.
+# Deployment is done by Vercel's Git integration (it deploys main after a merge and makes a preview for each PR).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      # .env.example holds only the public Supabase URL and publishable key (no secrets)
+      - name: Use public Supabase settings
+        run: cp .env.example .env.local
+
+      - name: Type check
+        run: npx tsc -b
+
+      - name: Run tests (every test listed)
+        run: npm run test:ci
+
+      - name: Run demo-mode test
+        run: npm run test:demo:ci
+
+      - name: Write test summary
+        if: always()
+        run: node scripts/test-summary.mjs test-results/junit.xml test-results/junit-demo.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: warn
+
+      - name: Build site
+        run: npm run build
+
+      - name: Build demo
+        run: npm run build:demo

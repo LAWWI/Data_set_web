@@ -18,7 +18,7 @@ export function Result({ type, scores, picks, respondent, onRestart, rounds }: {
     const p = picks.find(x => x.round === round)
     return rounds.find(r => r.id === round)?.options.find(o => o.id === p?.picked)
   }
-  const mySpeaker = ['r2_spk_type', 'r4_spk_style', 'r6_spk_sound', 'r10_spk_feature'].map(findOpt).filter(Boolean)
+  const mySpeaker = ['home_wall', 'home_spk_style', 'trip_shoes', 'trip_bag', 'desk_light', 'desk_spk_type', 'party_food', 'party_light'].map(findOpt).filter(Boolean)
 
   return (
     <Shell>
@@ -44,8 +44,8 @@ export function Result({ type, scores, picks, respondent, onRestart, rounds }: {
 
       {mySpeaker.length ? (
         <section className="mt-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/10 sm:p-7">
-          <h2 className="font-display text-xl">ลำโพงในแบบของ {type}</h2>
-          <p className="mt-1 text-ink/70">จากของที่คุณเลือก ลำโพงที่ใช่สำหรับคุณน่าจะเป็นแบบนี้</p>
+          <h2 className="font-display text-xl">สไตล์ของ {type} แบบคุณ</h2>
+          <p className="mt-1 text-ink/70">ของที่คุณเลือกระหว่างกิจกรรม</p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {mySpeaker.map(o => o && (
               <div key={o.id} className="flex flex-col items-center rounded-2xl p-3 text-center" style={{ background: `${o.tone}18` }}>

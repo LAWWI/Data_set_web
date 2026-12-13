@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { writeFileSync } from 'node:fs'
 import App from '../src/App'
-import { QUESTIONS } from '../src/data/questions'
-import { ROUND_IDS } from '../src/data/products'
+import { walkJourney } from './walk'
 
 const calls: { url: string; method: string; body: any }[] = []
 beforeAll(() => {
@@ -16,8 +15,9 @@ beforeAll(() => {
   }) as any
 })
 
-describe('full participant flow', () => {
-  it('consent → 12 questions → 10 rounds → age → saved → result', async () => {
+// Runs only in demo mode: npm run test:demo
+describe.runIf(import.meta.env.VITE_DEMO === '1')('demo mode: full participant flow', () => {
+  it('consent → 4 activities → age → saved in this browser → result', async () => {
     render(<App />)
     const start = screen.getByRole('button', { name: 'เริ่มทำแบบทดสอบ' }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
@@ -28,21 +28,9 @@ describe('full participant flow', () => {
     expect(start.disabled).toBe(false)
     fireEvent.click(start)
 
-    // Answer pattern aiming for INTJ: pick the option whose pole is in INTJ
-    for (const q of QUESTIONS) {
-      screen.getByText(q.text)
-      const want = 'INTJ'.includes(q.a.pole) ? q.a.label : q.b.label
-      fireEvent.click(screen.getByText(want))
-    }
-    // products: always pick a speaker when one is shown
-    for (const id of ROUND_IDS) {
-      const opts = ([...document.querySelectorAll('[data-option]')] as HTMLElement[]).filter(o => o.dataset.option !== 'none')
-      expect(opts).toHaveLength(4)
-      const spk = opts.filter(o => /^S\d+$/.test(o.dataset.option!))
-      if (id !== 'r3_shoes' && id !== 'r_check') expect(spk.length).toBeGreaterThanOrEqual(2)
-      if (id === 'r_check') fireEvent.click(opts.find(o => o.dataset.option === 'chk_plant')!)
-      else fireEvent.click(spk[0] ?? opts[0])
-    }
+    walkJourney('INTJ', (round, opts) => round === 'trip_check'
+      ? opts.find(o => o.dataset.option === 'chk_bottle')!
+      : opts.find(o => /^S\d+$/.test(o.dataset.option!)) ?? opts[0])
     fireEvent.click(screen.getByText('23–29'))
     fireEvent.click(screen.getByRole('button', { name: 'ดูผลบุคลิกภาพของฉัน' }))
     await waitFor(() => screen.getByText('INTJ'))
@@ -52,14 +40,14 @@ describe('full participant flow', () => {
     expect(ins).toHaveLength(0); expect(calls).toHaveLength(0); const { demoRows } = await import('../src/lib/demo'); expect(demoRows()).toHaveLength(1)
     const row: any = (await import('../src/lib/demo')).demoRows()[0]
     expect(row.mbti_type).toBe('INTJ')
-    expect(row.quiz_answers).toHaveLength(12)
-    expect(row.product_picks).toHaveLength(11)
-    expect(row.mixed_rounds).toBe(3)
-    expect(row.speaker_in_mixed).toBe(3)
+    expect(row.quiz_answers).toHaveLength(32)
+    expect(row.product_picks).toHaveLength(16)
+    expect(row.mixed_rounds).toBe(2)
+    expect(row.speaker_in_mixed).toBe(2)
     expect(row.age_range).toBe('23–29')
-    expect(row.speaker_labels).toHaveLength(30)
-    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(9)
-    expect(row.catalog_version).toBe('spk-v2'); expect(row.attention_passed).toBe(true); expect(Array.isArray(row.quality_flags)).toBe(true)
+    expect(row.speaker_labels).toHaveLength(38)
+    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(8)
+    expect(row.catalog_version).toBe('spk-v3'); expect(row.attention_passed).toBe(true); expect(Array.isArray(row.quality_flags)).toBe(true)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     
