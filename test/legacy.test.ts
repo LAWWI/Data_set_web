@@ -38,7 +38,7 @@ it('keeps rows from the older version usable in every export', () => {
   const labels = labelRows(rows)
   expect(labels.filter(l => l.response_id === 'old1')).toHaveLength(2)
   const jsonl = toJsonl(rows).trim().split('\n').map(l => JSON.parse(l))
-  expect(jsonl).toHaveLength(2 + 38)
+  expect(jsonl).toHaveLength(2 + 18)
   for (const j of jsonl) expect(j.input).not.toMatch(/undefined/)
 
   const s = computeStats(rows)

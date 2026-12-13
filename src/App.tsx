@@ -5,7 +5,7 @@ import type { Pick } from './components/Products'
 import { Result } from './components/Result'
 import { Admin } from './components/Admin'
 import { scoreQuiz, type QuizAnswer } from './lib/mbti'
-import { buildRounds, CATALOG_VERSION } from './data/products'
+import { buildRounds, CATALOG_VERSION, SPEAKER_BY_ID } from './data/products'
 import { buildLabels } from './lib/labels'
 import { assessQuality } from './lib/quality'
 import { supabase, supabaseReady, TABLE } from './lib/supabase'
@@ -41,7 +41,9 @@ export default function App() {
   const submit = async (answers: QuizAnswer[], p: Pick[], age: string | null) => {
     setSaving(true); setError(null)
     const { type, scores } = scoreQuiz(answers)
-    const val = (field: string) => p.find(x => x.field === field)?.picked_value ?? null
+    // speaker_* columns: the speaker the person placed in their home, or else the first speaker they picked anywhere
+    const own = p.find(x => x.round === 'home_speaker' && x.picked_is_speaker) ?? p.find(x => x.picked_is_speaker)
+    const fav = own ? SPEAKER_BY_ID[own.picked] : undefined
     const mixed = p.filter(x => x.kind === 'mixed')
     const duration_sec = Math.round((performance.now() - startedAt.current) / 1000)
     const row = {
@@ -52,12 +54,12 @@ export default function App() {
       axis_scores: scores,
       quiz_answers: answers,
       product_picks: p,
-      speaker_type: val('speaker_type'),
-      speaker_style: val('speaker_style'),
-      speaker_sound: val('speaker_sound'),
-      speaker_price: val('speaker_price'),
-      speaker_feature: val('speaker_feature'),
-      speaker_use: val('speaker_use'),
+      speaker_type: fav?.type ?? null,
+      speaker_style: fav?.style ?? null,
+      speaker_sound: fav?.sound ?? null,
+      speaker_price: fav?.price ?? null,
+      speaker_feature: fav?.feature ?? null,
+      speaker_use: fav?.use ?? null,
       speaker_labels: buildLabels(rounds, p),
       catalog_version: CATALOG_VERSION,
       speaker_in_mixed: mixed.filter(x => x.picked_is_speaker).length,

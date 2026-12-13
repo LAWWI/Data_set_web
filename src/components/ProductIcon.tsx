@@ -96,6 +96,18 @@ export function ProductIcon({ icon, tone }: { icon: string; tone: string }) {
         return <><ellipse cx="32" cy="40" rx="26" ry="10" fill="#fff" {...s} /><path d="M14 38c0-10 8-16 18-16s18 6 18 16z" fill={tone} {...s} /><circle cx="26" cy="30" r="2" fill="#fff" /><circle cx="36" cy="28" r="2" fill="#fff" /></>
       case 'home':
         return <><path d="M8 30L32 10l24 20" fill="none" {...s} /><path d="M14 26v28h36V26" fill={tone} {...s} /><rect x="27" y="38" width="10" height="16" fill="#fff" {...s} /></>
+      case 'headphones':
+        return <><path d="M12 38v-6a20 20 0 0 1 40 0v6" fill="none" {...s} /><rect x="8" y="36" width="12" height="18" rx="5" fill={tone} {...s} /><rect x="44" y="36" width="12" height="18" rx="5" fill={tone} {...s} /></>
+      case 'phone':
+        return <><rect x="18" y="6" width="28" height="52" rx="6" fill={tone} {...s} /><rect x="22" y="12" width="20" height="34" rx="2" fill="#fff" {...s} /><path d="M28 20v14a3 3 0 1 1-2-3M28 20l8-2v12a3 3 0 1 1-2-3" fill="none" {...s} /><circle cx="32" cy="52" r="2" fill={ink} /></>
+      case 'laptop':
+        return <><rect x="12" y="14" width="40" height="28" rx="3" fill={tone} {...s} /><rect x="16" y="18" width="32" height="20" rx="1" fill="#fff" {...s} /><path d="M6 48h52l-4 6H10z" fill={tone} {...s} /></>
+      case 'tv':
+        return <><rect x="6" y="12" width="52" height="34" rx="4" fill={tone} {...s} /><rect x="11" y="17" width="42" height="24" rx="2" fill="#fff" {...s} /><path d="M24 54h16M32 46v8" {...s} /></>
+      case 'music':
+        return <><circle cx="32" cy="32" r="26" fill={tone} {...s} /><path d="M26 42V20l16-4v22" fill="none" {...s} /><circle cx="22" cy="42" r="5" fill="#fff" {...s} /><circle cx="38" cy="38" r="5" fill="#fff" {...s} /></>
+      case 'nomusic':
+        return <><circle cx="32" cy="32" r="26" fill={tone} {...s} /><path d="M26 42V20l16-4v22" fill="none" {...s} /><circle cx="22" cy="42" r="5" fill="#fff" {...s} /><circle cx="38" cy="38" r="5" fill="#fff" {...s} /><path d="M14 14l36 36" {...s} /></>
       default:
         return <rect x="12" y="12" width="40" height="40" rx="8" fill={tone} {...s} />
     }

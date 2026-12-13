@@ -55,17 +55,27 @@ Dependabot (`.github/dependabot.yml`) จะเปิด PR อัปเดต�
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.0.0)
+## Flow (app 2.1.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
 2. Four activities, each told as a small story: **แต่งบ้านหลังใหม่**, **ทริปสุดสัปดาห์**, **จัดมุมทำงาน**, **ปาร์ตี้ที่บ้าน**.
-   Each activity has 8 personality items (2 pages of 4) and 4 picks.
+   Each activity has 8 personality items (2 pages of 4) between its picks.
    - Personality: 32 items, 8 per dichotomy, each a 5-point scale between two opposite behaviours that fit the activity
      (`src/data/questions.ts`). Half the items put E/S/T/J on the left, half on the right. Not an official MBTI® test.
-   - Picks: 16 rounds with 6–8 options (`src/data/products.ts`). Everyday choices (wall colour, shoe styles, bags, desk light,
-     party food and lights) sit next to 6 speaker rounds and 2 mixed rounds where one speaker is among 5 other items.
-     Every round's option order is shuffled per person. One attention check (pick "ขวดน้ำ") is inside the trip activity.
+   - Picks (`src/data/products.ts`): there is no separate "pick a speaker" or "what music do you like" question.
+     A speaker is one more thing to place, like any other item:
+     - **Home:** wall colour, a decor piece (one of the options is a speaker), and "place one speaker in the living room"
+       (6 speakers covering the 4 styles), picked the same way as the wall colour.
+     - **Trip:** shoes, bag, the attention check (pick "ขวดน้ำ"), gear (one option is a portable speaker), then
+       "do you listen to music on this trip?". Only if the answer is not "no" comes "listen with what?":
+       over-ear headphones, earbuds, the phone's own speaker, and 3 portable speakers.
+     - **Desk:** desk light, desk item, "do you play music while working?", then (unless "no") headphones, earbuds,
+       laptop speakers and 3 desk speakers.
+     - **Party:** food, lights, then "you are in charge of the music": TV, phone and 4 party speakers.
+   - Every round's option order is shuffled per person, except the yes/sometimes/no music questions.
+   - A step whose earlier answer was "no music" is skipped, so no labels are made for speakers the person never saw.
    - Picks are **not** used to score the type, so the type and the speaker choices stay independent for training.
 3. Optional age range → one row saved to `public.mbti_dataset_responses` → result page (type + style picks + "your speaker").
+   The `speaker_*` columns describe the speaker placed in the home (or, if none, the first speaker picked).
 
 No name, email or phone is collected. `respondent_id` is a random id kept in the visitor's browser.
 
@@ -87,7 +97,7 @@ an admin export function and a public count function. It is separate from Verdic
 
 ## Data quality
 - Every round that shows speakers has a "none of these" button. Picking it labels every speaker in that round No (`basis = none_of_these`).
-- No speaker model is shown twice to the same person (38 different models out of 60 in catalog `spk-v3`: 10 each of portable,
+- No speaker model is shown twice to the same person (18 different models out of 60 in catalog `spk-v3`: 10 each of portable,
   smart, bookshelf, party, soundbar and desktop speakers, with price, size and colour variety).
 - One attention-check round (`trip_check`) asks the person to pick the water bottle; `attention_passed` records the result.
 - Time per round and per item page is kept (`ms`). Flags: `failed_attention`, `too_fast` (median pick under 1.5 s, 4+ picks
@@ -99,8 +109,8 @@ an admin export function and a public count function. It is separate from Verdic
 ## Like / Not Like labels (implicit)
 Nobody is asked "do you like this?". In every round that shows speakers (at least 2 per round), the speaker the person
 picks is labelled **Yes** and every other speaker shown in that round is **No**. Labels are saved per item in
-`speaker_labels` as `{round, kind, item, label, basis, ms}`. Each person gives 38 speaker labels, up to 6 Yes.
-Notes: in mixed rounds a person may pick a non-speaker item, which makes the speaker No (`basis = other_item`).
+`speaker_labels` as `{round, kind, item, label, basis, ms}`. Each person gives up to 18 speaker labels (fewer when a music step is skipped), up to 6 Yes.
+Notes: in mixed rounds (decor, trip gear and the music-device rounds) a person may pick a non-speaker item such as earbuds, which makes the speaker No (`basis = other_item`).
 In the TALLRec JSONL, the liked/not-liked history for a target speaker comes only from the person's **other** rounds,
 so the answer for the target can't be read from the other speakers shown next to it.
 

@@ -1,12 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { buildRounds, SPEAKER_BY_ID, PER_STEP } from '../src/data/products'
+import { buildRounds, SPEAKER_BY_ID, PER_STEP, AUDIO_SPEAKERS } from '../src/data/products'
 import { ITEMS } from '../src/data/questions'
 import type { QuizAnswer } from '../src/lib/mbti'
 import { assessQuality } from '../src/lib/quality'
 import { buildLabels } from '../src/lib/labels'
 import type { Pick } from '../src/components/Products'
-
-const FIELD_KEY: Record<string, string> = { speaker_type: 'type', speaker_style: 'style', speaker_sound: 'sound', speaker_price: 'price', speaker_feature: 'feature', speaker_use: 'use' }
 
 function picksFor(rounds: ReturnType<typeof buildRounds>, how: (r: any, i: number) => string, ms: number): Pick[] {
   return rounds.map((r, i) => {
@@ -17,21 +15,34 @@ function picksFor(rounds: ReturnType<typeof buildRounds>, how: (r: any, i: numbe
 }
 
 describe('rounds', () => {
-  it('never repeats a speaker for one person and keeps distinct values per round (3000 draws)', () => {
+  it('never repeats a speaker for one person and keeps speakers where they fit (3000 draws)', () => {
+    const fits: Record<string, (x: any) => boolean> = {
+      trip_audio: x => x.type === 'portable' || x.use === 'outdoor',
+      trip_gear: x => x.type === 'portable' || x.use === 'outdoor',
+      desk_audio: x => x.type === 'desktop' || x.use === 'desk',
+      party_audio: x => x.type === 'party' || x.use === 'party',
+    }
     for (let n = 0; n < 3000; n++) {
       const rounds = buildRounds()
       const ids = rounds.flatMap(r => r.options.filter(o => o.isSpeaker).map(o => o.id))
       expect(new Set(ids).size).toBe(ids.length)
-      expect(ids).toHaveLength(38)
+      expect(ids).toHaveLength(18)
       for (const r of rounds) {
         const spk = r.options.filter(o => o.isSpeaker)
-        if (r.kind !== 'check') expect(r.noneLabel).toBeTruthy()
+        if (r.kind === 'check' || r.kind === 'ask') expect(r.noneLabel).toBeUndefined()
+        else expect(r.noneLabel).toBeTruthy()
+        if (r.kind === 'ask') { expect(r.options.map(o => o.id)).toEqual(['music_yes', 'music_some', 'music_no']); continue }
         expect(r.options.length).toBeGreaterThanOrEqual(6)
-        if (r.field) {
+        if (r.id === 'home_speaker') {
           expect(spk).toHaveLength(PER_STEP)
-          // every value of the step's field is on screen (type has 6 values, the other fields 4)
-          expect(new Set(spk.map(o => (SPEAKER_BY_ID[o.id] as any)[FIELD_KEY[r.field!]])).size).toBe(r.field === 'speaker_type' ? 6 : 4)
+          // every design style is on screen, and nothing made for outdoors sits in the living room
+          expect(new Set(spk.map(o => SPEAKER_BY_ID[o.id].style)).size).toBe(4)
+          expect(spk.every(o => SPEAKER_BY_ID[o.id].use !== 'outdoor')).toBe(true)
+        } else if (r.id in AUDIO_SPEAKERS) {
+          expect(spk).toHaveLength(AUDIO_SPEAKERS[r.id as keyof typeof AUDIO_SPEAKERS])
+          expect(r.options.length - spk.length).toBeGreaterThanOrEqual(2) // headphones / phone / TV etc. sit beside them
         } else expect(spk.length).toBeLessThanOrEqual(1)
+        if (fits[r.id]) expect(spk.every(o => fits[r.id](SPEAKER_BY_ID[o.id]))).toBe(true)
       }
     }
   })
@@ -43,7 +54,7 @@ const answers = (how: 'mixed' | 'same', ms = 9000): QuizAnswer[] => ITEMS.map((i
 describe('quality flags', () => {
   const rounds = buildRounds()
   it('careful answers pass', () => {
-    const p = picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[i % 4].id, 4000)
+    const p = picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[(i % 4) % r.options.length].id, 4000)
     const q = assessQuality(rounds, p, 400, answers('mixed'))
     expect(q.quality_ok).toBe(true)
   })
@@ -55,16 +66,22 @@ describe('quality flags', () => {
     expect(q.quality_ok).toBe(false)
     const p2 = picksFor(rounds, r => r.options[0].id, 4000)
     expect(assessQuality(rounds, p2, 400).quality_flags).toContain('same_position')
-    const straight = assessQuality(rounds, picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[i % 4].id, 4000), 400, answers('same'))
+    const straight = assessQuality(rounds, picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[(i % 4) % r.options.length].id, 4000), 400, answers('same'))
     expect(straight.quality_flags).toEqual(['straight_line'])
-    const rushed = assessQuality(rounds, picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[i % 4].id, 4000), 400, answers('mixed', 1500))
+    const rushed = assessQuality(rounds, picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[(i % 4) % r.options.length].id, 4000), 400, answers('mixed', 1500))
     expect(rushed.quality_flags).toEqual(['too_fast'])
   })
   it('none labels every speaker in the round No', () => {
     const p = picksFor(rounds, r => (r.noneLabel ? 'none' : r.options[0].id), 4000)
     const labels = buildLabels(rounds, p)
-    expect(labels).toHaveLength(38)
+    expect(labels).toHaveLength(18)
     expect(labels.every(l => l.label === 'No' && l.basis === 'none_of_these')).toBe(true)
+  })
+  it('headphones or another non-speaker pick labels the speakers shown No (other_item)', () => {
+    const p = picksFor(rounds, r => (r.id === 'trip_audio' ? 'audio_earbuds' : r.options[0].id), 4000)
+    const trip = buildLabels(rounds, p).filter(l => l.round === 'trip_audio')
+    expect(trip).toHaveLength(3)
+    expect(trip.every(l => l.label === 'No' && l.basis === 'other_item')).toBe(true)
   })
 })
 
