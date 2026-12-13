@@ -18,7 +18,7 @@ export function Result({ type, scores, picks, respondent, onRestart, rounds }: {
     const p = picks.find(x => x.round === round)
     return rounds.find(r => r.id === round)?.options.find(o => o.id === p?.picked)
   }
-  const mySpeaker = ['home_wall', 'home_decor', 'home_speaker', 'trip_shoes', 'trip_bag', 'desk_light', 'desk_item', 'party_food', 'party_light'].map(findOpt).filter(Boolean)
+  const mySpeaker = ['home_wall', 'home_tv', 'desk_item', 'kitchen_menu', 'trip_shoes', 'workout_type', 'beach_spot', 'game_genre', 'party_light'].map(findOpt).filter(Boolean)
 
   return (
     <Shell>

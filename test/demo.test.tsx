@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import App from '../src/App'
 import { walkJourney } from './walk'
+import { TOTAL_SPEAKERS, ROUND_IDS } from '../src/data/products'
 
 const calls: { url: string; method: string; body: any }[] = []
 beforeAll(() => {
@@ -39,13 +40,13 @@ describe.runIf(import.meta.env.VITE_DEMO === '1')('demo mode: full participant f
     expect(ins).toHaveLength(0); expect(calls).toHaveLength(0); const { demoRows } = await import('../src/lib/demo'); expect(demoRows()).toHaveLength(1)
     const row: any = (await import('../src/lib/demo')).demoRows()[0]
     expect(row.mbti_type).toBe('INTJ')
-    expect(row.quiz_answers).toHaveLength(32)
-    expect(row.product_picks).toHaveLength(16)
-    expect(row.mixed_rounds).toBe(5)
-    expect(row.speaker_in_mixed).toBe(5)
+    expect(row.quiz_answers).toHaveLength(48)
+    expect(row.product_picks).toHaveLength(ROUND_IDS.length)
+    expect(row.mixed_rounds).toBe(9)
+    expect(row.speaker_in_mixed).toBe(9)
     expect(row.age_range).toBe('23–29')
-    expect(row.speaker_labels).toHaveLength(18)
-    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(6)
+    expect(row.speaker_labels).toHaveLength(TOTAL_SPEAKERS)
+    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(9)
     expect(row.catalog_version).toBe('spk-v3'); expect(row.attention_passed).toBe(true); expect(Array.isArray(row.quality_flags)).toBe(true)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')

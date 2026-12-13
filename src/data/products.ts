@@ -154,53 +154,65 @@ const shuffle = <T,>(a: T[]): T[] => {
   return r
 }
 
-export const PER_STEP = 6
-
-/** Speakers that fit each place, so a speaker never looks out of place among the other gear. */
+/**
+ * Speakers that fit each scene, so a speaker never looks out of place among the other things on screen.
+ * No step asks about music or speakers directly: a speaker is one more thing you could bring or place.
+ */
 const POOLS = {
   party: (x: Speaker) => x.type === 'party' || x.use === 'party',
+  beach: (x: Speaker) => x.use === 'outdoor' || (x.feature === 'waterproof' && x.size !== 'large'),
   trip: (x: Speaker) => x.type === 'portable' || x.use === 'outdoor',
+  workout: (x: Speaker) => x.type === 'portable' || (x.size === 'compact' && (x.feature === 'waterproof' || x.feature === 'battery')),
+  kitchen: (x: Speaker) => x.size === 'compact' && x.use !== 'party' && x.use !== 'outdoor',
   desk: (x: Speaker) => x.type === 'desktop' || x.use === 'desk',
+  game: (x: Speaker) => x.style === 'rgb' || x.type === 'soundbar' || x.type === 'desktop',
+  tv: (x: Speaker) => x.use === 'room' && x.type !== 'portable',
+  decor: (x: Speaker) => x.use === 'room' || x.use === 'desk',
 }
-export const AUDIO_SPEAKERS = { trip_audio: 3, desk_audio: 3, party_audio: 4 } as const
+
+/** How many speakers sit among the other things in each step (the rest of the step is non-audio items). */
+export const SCENE_SPEAKERS = {
+  home_decor: 1, home_tv: 3, desk_finish: 3, kitchen_gadget: 2, trip_gear: 2,
+  workout_gear: 2, beach_pack: 3, game_setup: 3, party_bring: 4,
+} as const
+export type SceneRound = keyof typeof SCENE_SPEAKERS
+/** Different speaker models one person sees in the whole test. */
+export const TOTAL_SPEAKERS = Object.values(SCENE_SPEAKERS).reduce((x, y) => x + y, 0)
+/** Which pool each step draws from (exported for the tests). */
+export const SCENE_POOL: Record<SceneRound, keyof typeof POOLS> = {
+  home_decor: 'decor', home_tv: 'tv', desk_finish: 'desk', kitchen_gadget: 'kitchen', trip_gear: 'trip',
+  workout_gear: 'workout', beach_pack: 'beach', game_setup: 'game', party_bring: 'party',
+}
+export const SPEAKER_FITS = POOLS
+
+// Most constrained scenes are filled first.
+const DRAW_ORDER: SceneRound[] = ['party_bring', 'beach_pack', 'trip_gear', 'workout_gear', 'kitchen_gadget', 'desk_finish', 'game_setup', 'home_tv', 'home_decor']
 
 /**
- * Speakers for one person with no model shown twice:
- * home speaker step 6 (one per design style, the rest random), trip / desk / party music steps 3 / 3 / 4
- * (speakers that fit the place, shown among headphones and other ways to listen), and 1 each in the
- * home decor and trip gear steps = 18 different models out of 60.
+ * Speakers for one person with no model shown twice (23 different models out of 60).
+ * Inside a step, speakers of different types are preferred, so a pick says which type the person goes for.
  * Random with retries; returns null in the rare case it can't fill every step.
  */
-function drawSpeakers(): { home: Speaker[]; trip: Speaker[]; desk: Speaker[]; party: Speaker[]; decor: Speaker; gear: Speaker } | null {
+function drawSpeakers(): Record<SceneRound, Speaker[]> | null {
   const used = new Set<string>()
-  const take = (keep: (x: Speaker) => boolean, n: number): Speaker[] | null => {
-    const out = shuffle(SPEAKERS.filter(x => keep(x) && !used.has(x.id))).slice(0, n)
-    if (out.length < n) return null
-    out.forEach(x => used.add(x.id))
-    return out
+  const out = {} as Record<SceneRound, Speaker[]>
+  for (const round of DRAW_ORDER) {
+    const n = SCENE_SPEAKERS[round]
+    const pool = shuffle(SPEAKERS.filter(x => POOLS[SCENE_POOL[round]](x) && !used.has(x.id)))
+    const pick: Speaker[] = []
+    for (const x of pool) if (pick.length < n && !pick.some(y => y.type === x.type)) pick.push(x)
+    for (const x of pool) if (pick.length < n && !pick.includes(x)) pick.push(x)
+    // a scene with one type only says nothing about type: draw again
+    if (pick.length < n || (n > 1 && new Set(pick.map(x => x.type)).size < 2)) return null
+    pick.forEach(x => used.add(x.id))
+    out[round] = pick
   }
-  const party = take(POOLS.party, AUDIO_SPEAKERS.party_audio)
-  const trip = take(POOLS.trip, AUDIO_SPEAKERS.trip_audio)
-  const gear = take(POOLS.trip, 1)
-  const desk = take(POOLS.desk, AUDIO_SPEAKERS.desk_audio)
-  if (!party || !trip || !gear || !desk) return null
-  const home: Speaker[] = []
-  for (const style of shuffle(Object.keys(TH.style))) {
-    const one = take(x => x.style === style && x.use !== 'outdoor', 1)
-    if (!one) return null
-    home.push(...one)
-  }
-  const rest = take(x => x.use !== 'outdoor', PER_STEP - home.length)
-  const decor = take(x => x.use === 'room' || x.use === 'desk', 1)
-  if (!rest || !decor) return null
-  return { home: shuffle([...home, ...rest]), trip, desk, party, decor: decor[0], gear: gear[0] }
+  return out
 }
 
 const N = (id: string, name: string, detail: string, icon: string, tone: string, value?: string): Option =>
   ({ id, name, detail, icon, tone, isSpeaker: false, value: value ?? id })
 const C = (id: string, name: string, tone: string): Option => N(id, name, '', 'swatch', tone)
-const MUSIC = (yes: string, some: string, no: string): Option[] => [
-  N('music_yes', yes, '', 'music', '#2fbf9b'), N('music_some', some, '', 'music', '#ffc845'), N('music_no', no, '', 'nomusic', '#a9b0b7')]
 
 export const NONE_LABEL = 'ไม่ถูกใจสักอัน'
 
@@ -208,51 +220,68 @@ export interface Activity { id: ActivityId; title: string; scene: string; icon: 
 
 export const ACTIVITIES: Activity[] = [
   { id: 'home', title: 'แต่งบ้านหลังใหม่', scene: 'คุณเพิ่งย้ายเข้าบ้านใหม่ มาแต่งให้เป็นแบบของคุณกัน', icon: 'home', tone: '#4f8a7a' },
-  { id: 'trip', title: 'ทริปสุดสัปดาห์', scene: 'วันหยุดยาวมาแล้ว เตรียมตัวออกเดินทางกัน', icon: 'place_tent', tone: '#e0582f' },
   { id: 'desk', title: 'จัดมุมทำงาน', scene: 'จัดมุมทำงานหรืออ่านหนังสือให้เข้ากับตัวคุณ', icon: 'place_desk', tone: '#3f7cac' },
-  { id: 'party', title: 'ปาร์ตี้ที่บ้าน', scene: 'คืนนี้มีปาร์ตี้เล็ก ๆ ที่บ้านเพื่อน', icon: 'place_party', tone: '#c46b8a' },
+  { id: 'kitchen', title: 'ทำอาหารมื้อเย็น', scene: 'วันนี้อยู่บ้าน ตั้งใจทำอาหารเองสักมื้อ', icon: 'place_kitchen', tone: '#d9843c' },
+  { id: 'trip', title: 'ทริปแคมป์ปิ้ง', scene: 'วันหยุดยาวนี้ไปกางเต็นท์กับเพื่อน เตรียมของกัน', icon: 'place_tent', tone: '#e0582f' },
+  { id: 'workout', title: 'วันออกกำลังกาย', scene: 'ตั้งใจว่าสัปดาห์นี้จะออกกำลังให้ได้ เลือกแบบที่ใช่', icon: 'place_gym', tone: '#2f9f8f' },
+  { id: 'beach', title: 'วันหยุดริมทะเล', scene: 'ได้หยุดหนึ่งวันเต็ม ๆ ไปเที่ยวทะเลกัน', icon: 'place_beach', tone: '#2f8fd0' },
+  { id: 'game', title: 'คืนเล่นเกม', scene: 'คืนวันศุกร์ว่างทั้งคืน ได้เวลาเล่นเกมแล้ว', icon: 'place_game', tone: '#6a4c93' },
+  { id: 'party', title: 'ปาร์ตี้ที่บ้านเพื่อน', scene: 'คืนนี้มีปาร์ตี้เล็ก ๆ ที่บ้านเพื่อน', icon: 'place_party', tone: '#c46b8a' },
 ]
 
 /**
  * One screen of the journey: an activity intro, a page of 4 personality items, or one pick step.
  * A pick step with onlyIf shows only when the person did not pick `not` in that earlier step
- * (e.g. the "listen with what?" step is skipped for someone who doesn't listen to music on trips).
+ * (no step uses it now; kept so the journey can branch again later).
  */
 export type Screen =
   | { type: 'intro'; activity: ActivityId }
   | { type: 'items'; activity: ActivityId; items: string[] }
   | { type: 'pick'; activity: ActivityId; round: string; onlyIf?: { round: string; not: string } }
 
-/** Order of screens: activities alternate pick steps with pages of personality items. */
+/** Order of screens: every activity alternates pick steps with pages of personality items. */
 export const SCREENS: Screen[] = [
   { type: 'intro', activity: 'home' },
   { type: 'pick', activity: 'home', round: 'home_wall' },
   { type: 'items', activity: 'home', items: ['h1', 'h3', 'h5', 'h7'] },
   { type: 'pick', activity: 'home', round: 'home_decor' },
   { type: 'items', activity: 'home', items: ['h2', 'h4', 'h6', 'h8'] },
-  { type: 'pick', activity: 'home', round: 'home_speaker' },
-  { type: 'intro', activity: 'trip' },
-  { type: 'pick', activity: 'trip', round: 'trip_shoes' },
-  { type: 'items', activity: 'trip', items: ['t1', 't3', 't5', 't7'] },
-  { type: 'pick', activity: 'trip', round: 'trip_bag' },
-  { type: 'pick', activity: 'trip', round: 'trip_check' },
-  { type: 'pick', activity: 'trip', round: 'trip_gear' },
-  { type: 'items', activity: 'trip', items: ['t2', 't4', 't6', 't8'] },
-  { type: 'pick', activity: 'trip', round: 'trip_music' },
-  { type: 'pick', activity: 'trip', round: 'trip_audio', onlyIf: { round: 'trip_music', not: 'music_no' } },
+  { type: 'pick', activity: 'home', round: 'home_tv' },
   { type: 'intro', activity: 'desk' },
   { type: 'pick', activity: 'desk', round: 'desk_light' },
   { type: 'items', activity: 'desk', items: ['d1', 'd3', 'd5', 'd7'] },
   { type: 'pick', activity: 'desk', round: 'desk_item' },
   { type: 'items', activity: 'desk', items: ['d2', 'd4', 'd6', 'd8'] },
-  { type: 'pick', activity: 'desk', round: 'desk_music' },
-  { type: 'pick', activity: 'desk', round: 'desk_audio', onlyIf: { round: 'desk_music', not: 'music_no' } },
+  { type: 'pick', activity: 'desk', round: 'desk_finish' },
+  { type: 'intro', activity: 'kitchen' },
+  { type: 'pick', activity: 'kitchen', round: 'kitchen_menu' },
+  { type: 'items', activity: 'kitchen', items: ['k1', 'k2', 'k3', 'k4'] },
+  { type: 'pick', activity: 'kitchen', round: 'kitchen_gadget' },
+  { type: 'intro', activity: 'trip' },
+  { type: 'pick', activity: 'trip', round: 'trip_shoes' },
+  { type: 'items', activity: 'trip', items: ['t1', 't3', 't5', 't7'] },
+  { type: 'pick', activity: 'trip', round: 'trip_bag' },
+  { type: 'pick', activity: 'trip', round: 'trip_check' },
+  { type: 'items', activity: 'trip', items: ['t2', 't4', 't6', 't8'] },
+  { type: 'pick', activity: 'trip', round: 'trip_gear' },
+  { type: 'intro', activity: 'workout' },
+  { type: 'pick', activity: 'workout', round: 'workout_type' },
+  { type: 'items', activity: 'workout', items: ['w1', 'w2', 'w3', 'w4'] },
+  { type: 'pick', activity: 'workout', round: 'workout_gear' },
+  { type: 'intro', activity: 'beach' },
+  { type: 'pick', activity: 'beach', round: 'beach_spot' },
+  { type: 'items', activity: 'beach', items: ['b1', 'b2', 'b3', 'b4'] },
+  { type: 'pick', activity: 'beach', round: 'beach_pack' },
+  { type: 'intro', activity: 'game' },
+  { type: 'pick', activity: 'game', round: 'game_genre' },
+  { type: 'items', activity: 'game', items: ['g1', 'g2', 'g3', 'g4'] },
+  { type: 'pick', activity: 'game', round: 'game_setup' },
   { type: 'intro', activity: 'party' },
   { type: 'pick', activity: 'party', round: 'party_food' },
   { type: 'items', activity: 'party', items: ['p1', 'p3', 'p5', 'p7'] },
   { type: 'pick', activity: 'party', round: 'party_light' },
   { type: 'items', activity: 'party', items: ['p2', 'p4', 'p6', 'p8'] },
-  { type: 'pick', activity: 'party', round: 'party_audio' },
+  { type: 'pick', activity: 'party', round: 'party_bring' },
 ]
 
 /** True when this screen should show, given the picks so far (round id → picked option id). */
@@ -267,19 +296,46 @@ export function buildRounds(): Round[] {
   let d = drawSpeakers()
   for (let t = 0; !d && t < 500; t++) d = drawSpeakers()
   if (!d) throw new Error('could not draw speakers')
-  const sp = (list: Speaker[], field?: SpeakerField) => list.map(s => speakerOption(s, field))
+  // speakers in a scene record their type as picked_value, so the picks CSV shows which type won
+  const sp = (round: SceneRound) => d[round].map(s => speakerOption(s, 'speaker_type'))
   const R = (id: string, activity: ActivityId, kind: Round['kind'], prompt: string, hint: string, options: Option[], field?: SpeakerField): Round =>
-    // every round's options are shuffled per person, so no option (e.g. the speaker in a mixed round) always sits in the same slot
+    // every round's options are shuffled per person, so no option (e.g. a speaker in a scene) always sits in the same slot
     ({ id, activity, kind, prompt, hint, options: kind === 'ask' ? options : shuffle(options), field, noneLabel: kind === 'check' || kind === 'ask' ? undefined : NONE_LABEL })
+  const S = (id: SceneRound, activity: ActivityId, prompt: string, hint: string, items: Option[]): Round =>
+    R(id, activity, 'mixed', prompt, hint, [...items, ...sp(id)], 'speaker_type')
   return [
+    // ── แต่งบ้าน
     R('home_wall', 'home', 'taste', 'เลือกสีผนังห้องนั่งเล่น', 'สีไหนที่อยู่แล้วสบายใจที่สุด', [
       C('wall_white', 'ขาวนวล', '#f3ecdc'), C('wall_grey', 'เทาหมอก', '#a9b0b7'), C('wall_beige', 'เบจไม้', '#d8b98f'), C('wall_sage', 'เขียวเซจ', '#9cb39a'),
       C('wall_sky', 'ฟ้าพาสเทล', '#a9cfe8'), C('wall_navy', 'กรมท่า', '#2c3e70'), C('wall_terracotta', 'ส้มอิฐ', '#c4683f'), C('wall_peach', 'ชมพูพีช', '#f2b8a2')]),
-    R('home_decor', 'home', 'mixed', 'ของแต่งห้องชิ้นต่อไปที่อยากได้', 'เลือกได้ชิ้นเดียว', [
+    S('home_decor', 'home', 'ของแต่งห้องชิ้นต่อไปที่อยากได้', 'เลือกได้ชิ้นเดียว', [
       N('decor_plant', 'ต้นไม้ใบใหญ่', 'มุมห้องดูมีชีวิต', 'plant', '#4f7a3a'), N('decor_floorlamp', 'โคมไฟตั้งพื้น', 'แสงอุ่นตอนกลางคืน', 'lamp', '#ffc845'),
       N('decor_rug', 'พรมลายกราฟิก', 'นุ่มเท้า เพิ่มสีสัน', 'rug', '#c46b8a'), N('decor_art', 'ภาพติดผนัง', 'งานศิลปะชิ้นโปรด', 'frame', '#6a4c93'),
-      N('decor_candle', 'เทียนหอม', 'กลิ่นผ่อนคลาย', 'candle', '#f08a24'), speakerOption(d.decor)]),
-    R('home_speaker', 'home', 'speaker', 'วางลำโพงในห้องนั่งเล่น 1 ชิ้น', 'เลือกชิ้นที่อยากให้อยู่ในห้องนี้ เหมือนตอนเลือกสีผนัง', sp(d.home, 'speaker_style'), 'speaker_style'),
+      N('decor_candle', 'เทียนหอม', 'กลิ่นผ่อนคลาย', 'candle', '#f08a24')]),
+    S('home_tv', 'home', 'จัดมุมทีวีให้เสร็จ เลือกของมาวางข้างทีวี 1 ชิ้น', 'ชิ้นที่อยากให้อยู่ตรงนี้ทุกวัน', [
+      N('tv_vase', 'แจกันดอกไม้แห้ง', 'มุมทีวีดูนุ่มนวลขึ้น', 'vase', '#d8b98f'), N('tv_shelf', 'ชั้นโชว์ของสะสม', 'ตั้งของที่ชอบให้เห็น', 'shelf', '#8a5a2b'),
+      N('tv_console', 'เครื่องเล่นเกมคอนโซล', 'เล่นบนจอใหญ่', 'gamepad', '#3f7cac'), N('tv_diffuser', 'เครื่องพ่นอโรมา', 'ห้องหอมทั้งวัน', 'diffuser', '#9cb39a')]),
+    // ── มุมทำงาน
+    R('desk_light', 'desk', 'taste', 'แสงไฟแบบไหนที่ทำงานได้ดีที่สุด', 'นึกถึงมุมที่นั่งนาน ๆ', [
+      N('light_daylight', 'ไฟขาวสว่าง', 'ชัด ตื่นตัว', 'bulb', '#e8eef5'), N('light_warm', 'ไฟส้มอุ่น', 'สบายตา ผ่อนคลาย', 'bulb', '#ffb347'),
+      N('light_rgb', 'ไฟ RGB เปลี่ยนสี', 'ปรับตามอารมณ์', 'bulb', '#e0337a'), N('light_window', 'แสงธรรมชาติริมหน้าต่าง', 'เห็นวิวข้างนอก', 'window', '#a9cfe8'),
+      N('light_reading', 'โคมไฟอ่านหนังสือ', 'ส่องเฉพาะจุด', 'lamp', '#4f8a7a'), N('light_strip', 'ไฟเส้นหลังจอ', 'ลดแสงจ้า ดูเท่', 'bulb', '#6a4c93')]),
+    R('desk_item', 'desk', 'taste', 'ของบนโต๊ะที่ขาดไม่ได้', 'เลือกได้ชิ้นเดียว', [
+      N('item_mug', 'แก้วกาแฟใบโปรด', 'เติมพลังระหว่างวัน', 'mug', '#8a5a2b'), N('item_cactus', 'ต้นไม้จิ๋ว', 'สีเขียวบนโต๊ะ', 'plant', '#4f7a3a'),
+      N('item_planner', 'สมุดแพลนเนอร์', 'จดทุกอย่างให้เป็นระบบ', 'book', '#2c3e70'), N('item_keyboard', 'คีย์บอร์ดแมคคานิคอล', 'พิมพ์มันมือ', 'keyboard', '#4b2a8a'),
+      N('item_figure', 'ฟิกเกอร์ตัวโปรด', 'ของสะสมที่ชอบ', 'figure', '#f08a24'), N('item_clock', 'นาฬิกาตั้งโต๊ะ', 'ดูเวลาได้ตลอด', 'clock', '#a9b0b7')]),
+    S('desk_finish', 'desk', 'เหลืองบอีกนิด เติมของชิ้นสุดท้ายบนโต๊ะ', 'เลือกได้ชิ้นเดียว', [
+      N('fin_charger', 'แท่นชาร์จไร้สาย', 'วางมือถือแล้วชาร์จเลย', 'powerbank', '#2fbf9b'), N('fin_deskpad', 'แผ่นรองโต๊ะหนัง', 'โต๊ะดูเรียบร้อยขึ้น', 'rug', '#5b4636'),
+      N('fin_monitor', 'ชั้นวางจอมีลิ้นชัก', 'จอสูงพอดีตา เก็บของได้', 'shelf', '#7d8794'), N('fin_board', 'บอร์ดแปะโน้ต', 'แปะงานที่ต้องทำให้เห็น', 'frame', '#ffc845')]),
+    // ── ทำอาหาร
+    R('kitchen_menu', 'kitchen', 'taste', 'มื้อเย็นนี้อยากทำเมนูไหน', 'เลือกเมนูเดียว', [
+      N('menu_kaprao', 'ผัดกะเพรา ไข่ดาว', 'ง่าย อร่อยแน่นอน', 'food', '#d9443c'), N('menu_pasta', 'สปาเกตตี', 'ทำทีเดียวกินได้หลายคน', 'food', '#f2a516'),
+      N('menu_curry', 'แกงเขียวหวาน', 'ตำพริกแกงเองให้หอม', 'food', '#4f7a3a'), N('menu_steak', 'สเต๊กกับมันบด', 'มื้อพิเศษให้ตัวเอง', 'food', '#8a5a2b'),
+      N('menu_salad', 'สลัดกับอกไก่', 'เบา ๆ สดชื่น', 'food', '#2fbf9b'), N('menu_bake', 'อบขนมไว้กินทั้งสัปดาห์', 'บ้านหอมกลิ่นเนย', 'food', '#c46b8a')]),
+    S('kitchen_gadget', 'kitchen', 'ของในครัวที่อยากได้มาเพิ่มสักชิ้น', 'เลือกได้ชิ้นเดียว', [
+      N('kit_airfryer', 'หม้อทอดไร้น้ำมัน', 'ทำได้หลายเมนู ล้างง่าย', 'pot', '#7d8794'), N('kit_coffee', 'เครื่องชงกาแฟ', 'กาแฟดี ๆ ทุกเช้า', 'mug', '#5b4636'),
+      N('kit_tablet', 'แท็บเล็ตเปิดสูตรอาหาร', 'วางข้างเตาดูสูตรได้', 'tablet', '#3f7cac'), N('kit_knives', 'ชุดมีดกับเขียงไม้', 'หั่นสวย ใช้ได้นาน', 'knife', '#8a5a2b')]),
+    // ── แคมป์ปิ้ง
     R('trip_shoes', 'trip', 'taste', 'รองเท้าคู่ที่จะใส่ไปทริปนี้', 'เลือกจากสไตล์ที่ชอบ', [
       N('shoe_white', 'ผ้าใบสีขาว', 'เรียบ ใส่ได้กับทุกชุด', 'shoe', '#c9ced4'), N('shoe_sandal', 'รองเท้าแตะรัดส้น', 'สบาย ลุยน้ำได้', 'shoe', '#d8b98f'),
       N('shoe_trail', 'รองเท้าเดินป่า', 'ดอกยางลึก ลุยได้', 'shoe', '#4f7a3a'), N('shoe_neon', 'สนีกเกอร์สีจัด', 'โดดเด่น ไม่ซ้ำใคร', 'shoe', '#e0337a'),
@@ -293,26 +349,35 @@ export function buildRounds(): Round[] {
       N('chk_bottle', 'ขวดน้ำ', 'เติมได้ทั้งทริป', 'bottle', '#3f9ad8'), N('chk_hat', 'หมวก', 'กันแดด', 'hat', '#d8b98f'),
       N('chk_camera', 'กล้องถ่ายรูป', 'พกง่าย ถ่ายสวย', 'camera', '#6a4c93'), N('chk_book', 'หนังสือ', 'อ่านระหว่างทาง', 'book', '#8a5a2b'),
       N('chk_powerbank', 'แบตสำรอง', 'ชาร์จเร็ว', 'powerbank', '#2fbf9b'), N('chk_glasses', 'แว่นกันแดด', 'ทรงกลม', 'glasses', '#1b1530')]) },
-    R('trip_gear', 'trip', 'mixed', 'ของที่อยากหยิบใส่กระเป๋าเพิ่มอีก 1 ชิ้น', 'เลือกได้ชิ้นเดียว', [
+    S('trip_gear', 'trip', 'คืนนี้นั่งรอบกองไฟ หยิบอะไรติดมือไปด้วย 1 ชิ้น', 'เลือกได้ชิ้นเดียว', [
       N('gear_lantern', 'ตะเกียงแคมป์ปิ้ง', 'ชาร์จได้ แสงอุ่น', 'lantern', '#ffc845'), N('gear_ereader', 'เครื่องอ่านอีบุ๊ก', 'พกหนังสือได้เป็นร้อยเล่ม', 'book', '#6a4c93'),
       N('gear_camera', 'กล้องฟิล์ม', 'เก็บภาพแบบวินเทจ', 'camera', '#8a5a2b'), N('gear_hammock', 'เปลญวนพกพา', 'นอนเล่นใต้ต้นไม้', 'rug', '#2fbf9b'),
-      N('gear_cards', 'เกมการ์ด', 'เล่นกับเพื่อนตอนค่ำ', 'cards', '#d9443c'), speakerOption(d.gear)]),
-    R('trip_music', 'trip', 'ask', 'ระหว่างทริปนี้ คุณฟังเพลงไหม', 'ตอบตามที่ทำจริง', MUSIC('ฟังตลอดทาง', 'ฟังบ้างบางช่วง', 'ไม่ค่อยฟัง ชอบเสียงรอบตัวมากกว่า')),
-    R('trip_audio', 'trip', 'mixed', 'ฟังเพลงระหว่างทริปด้วยอะไร', 'เลือกสิ่งที่อยากหยิบไปด้วย 1 อย่าง', [
-      N('audio_overear', 'หูฟังครอบหู', 'ตัดเสียงรอบข้าง ฟังคนเดียว', 'headphones', '#2c3e70'), N('audio_earbuds', 'หูฟังไร้สาย', 'เล็ก ใส่ได้ทั้งวัน', 'earbuds', '#a9b0b7'),
-      N('audio_phone', 'เปิดจากมือถือเลย', 'ไม่ต้องพกอะไรเพิ่ม', 'phone', '#6a4c93'), ...sp(d.trip)]),
-    R('desk_light', 'desk', 'taste', 'แสงไฟแบบไหนที่ทำงานได้ดีที่สุด', 'นึกถึงมุมที่นั่งนาน ๆ', [
-      N('light_daylight', 'ไฟขาวสว่าง', 'ชัด ตื่นตัว', 'bulb', '#e8eef5'), N('light_warm', 'ไฟส้มอุ่น', 'สบายตา ผ่อนคลาย', 'bulb', '#ffb347'),
-      N('light_rgb', 'ไฟ RGB เปลี่ยนสี', 'ปรับตามอารมณ์', 'bulb', '#e0337a'), N('light_window', 'แสงธรรมชาติริมหน้าต่าง', 'เห็นวิวข้างนอก', 'window', '#a9cfe8'),
-      N('light_reading', 'โคมไฟอ่านหนังสือ', 'ส่องเฉพาะจุด', 'lamp', '#4f8a7a'), N('light_strip', 'ไฟเส้นหลังจอ', 'ลดแสงจ้า ดูเท่', 'bulb', '#6a4c93')]),
-    R('desk_item', 'desk', 'taste', 'ของบนโต๊ะที่ขาดไม่ได้', 'เลือกได้ชิ้นเดียว', [
-      N('item_mug', 'แก้วกาแฟใบโปรด', 'เติมพลังระหว่างวัน', 'mug', '#8a5a2b'), N('item_cactus', 'ต้นไม้จิ๋ว', 'สีเขียวบนโต๊ะ', 'plant', '#4f7a3a'),
-      N('item_planner', 'สมุดแพลนเนอร์', 'จดทุกอย่างให้เป็นระบบ', 'book', '#2c3e70'), N('item_keyboard', 'คีย์บอร์ดแมคคานิคอล', 'พิมพ์มันมือ', 'keyboard', '#4b2a8a'),
-      N('item_figure', 'ฟิกเกอร์ตัวโปรด', 'ของสะสมที่ชอบ', 'figure', '#f08a24'), N('item_clock', 'นาฬิกาตั้งโต๊ะ', 'ดูเวลาได้ตลอด', 'clock', '#a9b0b7')]),
-    R('desk_music', 'desk', 'ask', 'ระหว่างทำงานหรืออ่านหนังสือ คุณเปิดเพลงไหม', 'ตอบตามที่ทำจริง', MUSIC('เปิดคลอตลอด', 'เปิดบ้างตอนทำงานง่าย ๆ', 'ไม่เปิด ชอบเงียบ ๆ')),
-    R('desk_audio', 'desk', 'mixed', 'ฟังเพลงที่โต๊ะด้วยอะไร', 'เลือก 1 อย่างที่อยากมีไว้ที่โต๊ะ', [
-      N('audio_overear', 'หูฟังครอบหู', 'ไม่รบกวนคนข้าง ๆ', 'headphones', '#2c3e70'), N('audio_earbuds', 'หูฟังไร้สาย', 'ใช้ได้ทั้งฟังเพลงและประชุม', 'earbuds', '#a9b0b7'),
-      N('audio_laptop', 'ลำโพงในโน้ตบุ๊ก', 'มีอยู่แล้ว ไม่ต้องซื้อเพิ่ม', 'laptop', '#7d8794'), ...sp(d.desk)]),
+      N('gear_cards', 'เกมการ์ด', 'เล่นกับเพื่อนตอนค่ำ', 'cards', '#d9443c')]),
+    // ── ออกกำลังกาย
+    R('workout_type', 'workout', 'taste', 'ออกกำลังแบบไหนที่อยากทำ', 'เลือกแบบเดียว', [
+      N('wo_run', 'วิ่งในสวน', 'ได้อากาศ ได้วิว', 'shoe', '#2fbf9b'), N('wo_gym', 'เวตเทรนนิงในยิม', 'เห็นพัฒนาการชัด', 'dumbbell', '#3a3a44'),
+      N('wo_yoga', 'โยคะ', 'ยืดเหยียด ใจสงบ', 'rug', '#9cb39a'), N('wo_swim', 'ว่ายน้ำ', 'เย็นสบาย ไม่เจ็บเข่า', 'wave', '#3f9ad8'),
+      N('wo_bike', 'ปั่นจักรยาน', 'ไปได้ไกล เห็นอะไรเยอะ', 'bike', '#e0582f'), N('wo_dance', 'คลาสเต้น', 'สนุก เหงื่อออกไม่รู้ตัว', 'figure', '#c46b8a')]),
+    S('workout_gear', 'workout', 'อุปกรณ์ชิ้นใหม่ที่อยากได้ไว้ออกกำลัง', 'เลือกได้ชิ้นเดียว', [
+      N('wg_earbuds', 'หูฟังไร้สายแบบสปอร์ต', 'ใส่แน่น ไม่หลุดตอนขยับ', 'earbuds', '#a9b0b7'), N('wg_watch', 'สมาร์ตวอตช์', 'นับก้าว ดูเวลาซ้อม', 'watch', '#2c3e70'),
+      N('wg_mat', 'เสื่อโยคะหนานุ่ม', 'ใช้ได้ทั้งในบ้านนอกบ้าน', 'rug', '#9cb39a'), N('wg_bottle', 'กระบอกน้ำเก็บความเย็น', 'เย็นได้ทั้งวัน', 'bottle', '#3f9ad8')]),
+    // ── ทะเล
+    R('beach_spot', 'beach', 'taste', 'ทะเลแบบไหนที่อยากไป', 'เลือกที่เดียว', [
+      N('spot_quiet', 'หาดทรายขาวเงียบ ๆ', 'นอนฟังเสียงคลื่น', 'umbrella', '#a9cfe8'), N('spot_lively', 'หาดคึกคัก มีร้านริมหาด', 'มีอะไรให้ทำทั้งวัน', 'umbrella', '#e0337a'),
+      N('spot_island', 'เกาะดำน้ำดูปะการัง', 'ได้ลงไปดูใต้น้ำ', 'wave', '#2f8fd0'), N('spot_rocks', 'หาดหินจุดชมพระอาทิตย์ตก', 'ถ่ายรูปสวย', 'camera', '#f08a24'),
+      N('spot_pool', 'พูลวิลล่าติดทะเล', 'ส่วนตัว สบายที่สุด', 'home', '#2fbf9b'), N('spot_village', 'หมู่บ้านชาวประมง', 'กินอาหารทะเลสด ๆ', 'food', '#8a5a2b')]),
+    S('beach_pack', 'beach', 'ของที่จะขนไปวางบนชายหาดด้วย 1 อย่าง', 'เลือกได้อย่างเดียว', [
+      N('bp_cooler', 'กระติกน้ำแข็ง', 'เครื่องดื่มเย็นทั้งวัน', 'cooler', '#3f9ad8'), N('bp_float', 'ห่วงยางลายผลไม้', 'ลอยตัวเล่นน้ำ ถ่ายรูปน่ารัก', 'float', '#f2a516'),
+      N('bp_mat', 'เสื่อกับร่มชายหาด', 'มีที่นั่งพักในร่ม', 'umbrella', '#e0582f'), N('bp_frisbee', 'จานร่อน', 'เล่นกับเพื่อนบนหาด', 'frisbee', '#e0337a')]),
+    // ── เล่นเกม
+    R('game_genre', 'game', 'taste', 'คืนนี้อยากเล่นเกมแบบไหน', 'เลือกแบบเดียว', [
+      N('gg_story', 'เกมผจญภัยมีเนื้อเรื่อง', 'ดำดิ่งไปกับเรื่องราว', 'gamepad', '#6a4c93'), N('gg_shooter', 'เกมยิงแข่งออนไลน์', 'มันส์ แข่งกับคนจริง', 'gamepad', '#d9443c'),
+      N('gg_board', 'บอร์ดเกมกับเพื่อน', 'นั่งล้อมวงเล่นกัน', 'cards', '#4f7a3a'), N('gg_party', 'เกมปาร์ตี้หลายคน', 'เล่นง่าย ฮาทั้งห้อง', 'gamepad', '#f2a516'),
+      N('gg_sim', 'เกมปลูกผัก สร้างเมือง', 'ชิล ๆ ค่อยเป็นค่อยไป', 'plant', '#2fbf9b'), N('gg_puzzle', 'เกมปริศนา', 'ได้ใช้สมอง', 'figure', '#3f7cac')]),
+    S('game_setup', 'game', 'อัปเกรดมุมเล่นเกมได้ 1 อย่าง', 'เลือกได้อย่างเดียว', [
+      N('gs_pad', 'จอยไร้สายตัวใหม่', 'จับถนัดมือ', 'gamepad', '#3a3a44'), N('gs_chair', 'เก้าอี้เกมมิ่ง', 'นั่งนาน ๆ ไม่ปวดหลัง', 'chair', '#d9443c'),
+      N('gs_led', 'ไฟ LED รอบห้อง', 'บรรยากาศเปลี่ยนสีได้', 'bulb', '#e0337a'), N('gs_snack', 'ตู้เย็นมินิข้างโต๊ะ', 'ขนมกับน้ำพร้อมทั้งคืน', 'cooler', '#7d8794')]),
+    // ── ปาร์ตี้
     R('party_food', 'party', 'taste', 'เมนูที่อยากให้มีในปาร์ตี้', 'เลือกเมนูเดียว', [
       N('food_mookata', 'หมูกระทะ', 'ปิ้งไปคุยไป', 'food', '#d9443c'), N('food_pizza', 'พิซซ่า', 'แชร์กันง่าย', 'food', '#f2a516'),
       N('food_shabu', 'ชาบู', 'อุ่น ๆ นั่งกินนาน ๆ', 'food', '#e0582f'), N('food_somtam', 'ส้มตำ ไก่ย่าง', 'แซ่บ ๆ', 'food', '#4f7a3a'),
@@ -321,8 +386,9 @@ export function buildRounds(): Round[] {
       N('plight_string', 'ไฟสตริงสีอุ่น', 'ดูอบอุ่น ถ่ายรูปสวย', 'bulb', '#ffc845'), N('plight_disco', 'ไฟดิสโก้หมุน', 'สนุก มันส์', 'bulb', '#e0337a'),
       N('plight_candle', 'เทียนรอบโต๊ะ', 'เงียบ ๆ คุยกันลึก', 'candle', '#f08a24'), N('plight_neon', 'ไฟนีออน', 'สีจัด เท่', 'bulb', '#6a4c93'),
       N('plight_bright', 'เปิดไฟสว่างปกติ', 'เห็นหน้ากันชัด ๆ', 'bulb', '#e8eef5'), N('plight_outdoor', 'ไฟสนามในสวน', 'นั่งกันกลางแจ้ง', 'lantern', '#4f7a3a')]),
-    R('party_audio', 'party', 'mixed', 'คุณรับหน้าที่เปิดเพลงในปาร์ตี้ จะเปิดด้วยอะไร', 'เลือก 1 อย่าง', [
-      N('audio_tv', 'เปิดผ่านทีวี', 'จอใหญ่ เปิดเอ็มวีได้', 'tv', '#3f7cac'), N('audio_phone', 'เปิดจากมือถือ', 'ง่ายสุด ไม่ต้องต่ออะไร', 'phone', '#6a4c93'), ...sp(d.party)]),
+    S('party_bring', 'party', 'คุณอาสาหิ้วของไปช่วยจัดปาร์ตี้ 1 อย่าง', 'เลือกได้อย่างเดียว', [
+      N('pb_boardgame', 'บอร์ดเกม', 'เล่นด้วยกันทั้งวง', 'cards', '#4f7a3a'), N('pb_platter', 'ขนมจัดจานสวย ๆ', 'วางกลางโต๊ะให้หยิบ', 'food', '#c46b8a'),
+      N('pb_instax', 'กล้องโพลารอยด์', 'ถ่ายแล้วได้รูปเลย', 'camera', '#6a4c93'), N('pb_balloons', 'ลูกโป่งกับป้ายตกแต่ง', 'ห้องดูเป็นงานปาร์ตี้ทันที', 'balloon', '#e0337a')]),
   ]
 }
 

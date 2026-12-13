@@ -64,6 +64,38 @@ export function ProductIcon({ icon, tone }: { icon: string; tone: string }) {
         return <><rect x="4" y="26" width="56" height="14" rx="7" fill={tone} {...s} /><path d="M14 33h36" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeDasharray="1 5" /><path d="M20 40v6M44 40v6" {...s} /></>
       case 'spk_desktop':
         return <><rect x="8" y="14" width="18" height="34" rx="4" fill={tone} {...s} /><rect x="38" y="14" width="18" height="34" rx="4" fill={tone} {...s} /><circle cx="17" cy="36" r="5" fill="#fff" {...s} /><circle cx="47" cy="36" r="5" fill="#fff" {...s} /><path d="M4 52h56" {...s} /></>
+      case 'place_kitchen': case 'pot':
+        return <><path d="M10 26h44v18a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10z" fill={tone} {...s} /><path d="M6 26h52M4 32h6M54 32h6" {...s} /><path d="M26 12c-2 4 2 6 0 10M38 12c-2 4 2 6 0 10" fill="none" {...s} /></>
+      case 'place_gym': case 'dumbbell':
+        return <><rect x="6" y="20" width="8" height="24" rx="2" fill={tone} {...s} /><rect x="50" y="20" width="8" height="24" rx="2" fill={tone} {...s} /><rect x="14" y="24" width="6" height="16" rx="2" fill="#fff" {...s} /><rect x="44" y="24" width="6" height="16" rx="2" fill="#fff" {...s} /><path d="M20 32h24" {...s} strokeWidth={4} /></>
+      case 'place_beach': case 'umbrella':
+        return <><path d="M8 30a24 20 0 0 1 48 0z" fill={tone} {...s} /><path d="M32 10v20M32 30l6 24" {...s} /><path d="M4 56c8-4 16-4 24 0s16 4 32 0" fill="none" {...s} /></>
+      case 'place_game': case 'gamepad':
+        return <><path d="M16 20h32a10 10 0 0 1 10 10l2 14a6 6 0 0 1-10 4l-6-6H20l-6 6a6 6 0 0 1-10-4l2-14a10 10 0 0 1 10-10z" fill={tone} {...s} /><path d="M18 30v8M14 34h8" {...s} stroke="#fff" /><circle cx="44" cy="31" r="2.5" fill="#fff" /><circle cx="49" cy="36" r="2.5" fill="#fff" /></>
+      case 'vase':
+        return <><path d="M24 22h16c0 6 6 10 6 20a14 14 0 0 1-28 0c0-10 6-14 6-20z" fill={tone} {...s} /><path d="M32 22V8M32 14l-8-6M32 12l8-6" fill="none" {...s} /></>
+      case 'shelf':
+        return <><rect x="8" y="8" width="48" height="48" rx="3" fill={tone} {...s} /><path d="M8 24h48M8 40h48" {...s} /><rect x="14" y="13" width="8" height="11" fill="#fff" {...s} /><circle cx="44" cy="34" r="5" fill="#fff" {...s} /><rect x="22" y="45" width="14" height="11" fill="#fff" {...s} /></>
+      case 'diffuser':
+        return <><path d="M20 30h24l-2 24H22z" fill={tone} {...s} /><path d="M26 24c-4-6 4-8 0-14M38 24c-4-6 4-8 0-14" fill="none" {...s} /></>
+      case 'tablet':
+        return <><rect x="12" y="8" width="40" height="48" rx="5" fill={tone} {...s} /><rect x="17" y="13" width="30" height="36" rx="2" fill="#fff" {...s} /><path d="M22 22h20M22 29h20M22 36h12" {...s} /></>
+      case 'knife':
+        return <><path d="M10 40L44 8c4 4 4 10 0 16L22 46z" fill="#fff" {...s} /><path d="M22 46l-8 8a4 4 0 0 1-6-6l8-8" fill={tone} {...s} /><rect x="30" y="44" width="26" height="12" rx="3" fill={tone} {...s} /></>
+      case 'wave':
+        return <><path d="M4 26c8-8 16-8 24 0s16 8 32 0M4 38c8-8 16-8 24 0s16 8 32 0" fill="none" {...s} stroke={tone} strokeWidth={5} /><path d="M4 50c8-6 16-6 24 0s16 6 32 0" fill="none" {...s} /></>
+      case 'bike':
+        return <><circle cx="16" cy="42" r="10" fill="none" {...s} /><circle cx="48" cy="42" r="10" fill="none" {...s} /><path d="M16 42l10-18h14l8 18M26 24l8 18h-18M38 18h6" fill="none" {...s} stroke={tone} strokeWidth={4} /></>
+      case 'cooler':
+        return <><rect x="8" y="22" width="48" height="32" rx="5" fill={tone} {...s} /><rect x="8" y="22" width="48" height="10" rx="4" fill="#fff" {...s} /><path d="M24 22v-8h16v8" fill="none" {...s} /></>
+      case 'float':
+        return <><circle cx="32" cy="32" r="24" fill={tone} {...s} /><circle cx="32" cy="32" r="10" fill="#fff" {...s} /><path d="M32 8v14M32 42v14M8 32h14M42 32h14" stroke="#fff" strokeWidth={4} /></>
+      case 'frisbee':
+        return <><ellipse cx="32" cy="34" rx="26" ry="12" fill={tone} {...s} /><ellipse cx="32" cy="32" rx="14" ry="5" fill="#fff" {...s} /></>
+      case 'chair':
+        return <><path d="M20 6h24v30H20z" fill={tone} {...s} /><rect x="14" y="34" width="36" height="8" rx="3" fill={tone} {...s} /><path d="M32 42v8M20 56l12-6 12 6M10 26v8M54 26v8" fill="none" {...s} /></>
+      case 'balloon':
+        return <><ellipse cx="24" cy="22" rx="12" ry="15" fill={tone} {...s} /><ellipse cx="42" cy="26" rx="11" ry="14" fill="#ffc845" {...s} /><path d="M24 37c2 8-4 12 0 20M42 40c-2 8 4 10 0 17" fill="none" {...s} /></>
       case 'swatch':
         return <><rect x="8" y="8" width="48" height="48" rx="12" fill={tone} {...s} /><path d="M16 44c8-4 24-4 32 0" fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={3} strokeLinecap="round" /></>
       case 'rug':

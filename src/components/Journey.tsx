@@ -14,7 +14,7 @@ const shuffle = <T,>(a: T[]): T[] => {
 
 const SCALE = [1, 2, 3, 4, 5]
 
-/** The whole test: 4 activities, each mixing personality items with things to pick. */
+/** The whole test: 8 activities, each mixing personality items with things to pick. */
 export function Journey({ rounds, onDone, saving, error }: {
   rounds: Round[]
   onDone: (answers: QuizAnswer[], picks: Pick[], age: string | null) => void
