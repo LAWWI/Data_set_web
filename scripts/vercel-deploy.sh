@@ -57,9 +57,24 @@ if ! vercel pull --yes --environment="$target" --token="$VERCEL_TOKEN"; then
   diagnose
   exit 1
 fi
+# Vercel can't hand out variables marked "Sensitive": `vercel pull` writes "[SENSITIVE]" in their place,
+# which the build would ship as the value (a blank page). Drop those lines so the public fallback below is used.
+for f in .vercel/.env.*.local; do
+  [ -f "$f" ] || continue
+  hidden=$(grep -E '^[A-Za-z_][A-Za-z0-9_]*="?\[SENSITIVE\]"?$' "$f" | cut -d= -f1 | tr '\n' ' ' || true)
+  if [ -n "$hidden" ]; then
+    echo "::warning title=Sensitive Vercel variables::These are marked Sensitive in Vercel, so they can't be pulled and the public values from .env.example are used instead: $hidden"
+    sed -i -E '/^[A-Za-z_][A-Za-z0-9_]*="?\[SENSITIVE\]"?$/d' "$f"
+  fi
+done
 [ -f .env.local ] || cp .env.example .env.local   # public Supabase values as fallback; Vercel's own values win
 prod=""; [ "$target" = production ] && prod="--prod"
 vercel build $prod --token="$VERCEL_TOKEN"
+# Never ship a placeholder: stop before deploying if one ended up in the built files.
+if grep -rqF '[SENSITIVE]' .vercel/output/static; then
+  echo "::error title=Placeholder in build::The build contains \"[SENSITIVE]\" instead of a real value. In Vercel → Settings → Environment Variables, re-add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY without the Sensitive option (both are public values)."
+  exit 1
+fi
 url=$(vercel deploy --prebuilt $prod --token="$VERCEL_TOKEN")
 echo "url=$url" >> "${GITHUB_OUTPUT:-/dev/null}"
 echo "### ${target^} deployed: $url" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
