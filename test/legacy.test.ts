@@ -2,7 +2,7 @@
 // Exports and the dashboard must keep working with those rows mixed with new ones, and keep their answers.
 import { it, expect } from 'vitest'
 import { makeRow } from './walk'
-import { extraColumns, flatten } from '../src/components/Admin'
+import { extraColumns, flatten } from '../src/lib/flatten'
 import { labelRows, toJsonl } from '../src/lib/labels'
 import { computeStats } from '../src/lib/stats'
 

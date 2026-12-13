@@ -10,3 +10,4 @@ test/*.sql
 .DS_Store
 test-results
 *.tsbuildinfo
+.vercel

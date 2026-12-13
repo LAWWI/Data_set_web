@@ -24,7 +24,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const consentAt = useRef<string>('')
   const startedAt = useRef(0)
-  const rid = useRef(respondentId())
+  const [rid] = useState(respondentId)
   const [rounds, setRounds] = useState(buildRounds)
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function App() {
     const mixed = p.filter(x => x.kind === 'mixed')
     const duration_sec = Math.round((performance.now() - startedAt.current) / 1000)
     const row = {
-      respondent_id: rid.current,
+      respondent_id: rid,
       consent_version: CONSENT_VERSION,
       consent_at: consentAt.current,
       mbti_type: type,
@@ -90,5 +90,5 @@ export default function App() {
     setStage('journey')
   }} />
   if (stage === 'journey') return <Journey rounds={rounds} saving={saving} error={error} onDone={submit} />
-  return <Result rounds={rounds} type={type} scores={scores} picks={picks} respondent={rid.current} onRestart={() => { setRounds(buildRounds()); setQuiz([]); setPicks([]); setStage('consent') }} />
+  return <Result rounds={rounds} type={type} scores={scores} picks={picks} respondent={rid} onRestart={() => { setRounds(buildRounds()); setQuiz([]); setPicks([]); setStage('consent') }} />
 }

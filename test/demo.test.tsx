@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
-import { writeFileSync } from 'node:fs'
 import App from '../src/App'
 import { walkJourney } from './walk'
 

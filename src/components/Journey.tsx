@@ -26,7 +26,7 @@ export function Journey({ rounds, onDone, saving, error }: {
   const [answers, setAnswers] = useState<Record<string, QuizAnswer>>({})
   const [picks, setPicks] = useState<Record<string, Pick>>({})
   const [age, setAge] = useState<string | null>(null)
-  const shownAt = useRef(performance.now())
+  const shownAt = useRef(0) // set when each screen shows (effect below)
   useEffect(() => { shownAt.current = performance.now(); window.scrollTo(0, 0) }, [idx])
 
   const total = SCREENS.length + 1

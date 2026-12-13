@@ -18,14 +18,39 @@ Built for the Verdict senior project (CE69-30). React 19 + TypeScript + Tailwind
    จากนั้นเปิด `/#admin` บนเว็บแล้วใส่รหัสนี้ (ระบบเก็บแค่ค่า hash ไม่เก็บรหัสจริง)
 3. ใส่ช่องทางติดต่อผู้ทำวิจัยใน `src/config.ts` (ค่า `CONTACT`) ก่อนเปิดให้คนทั่วไปทำ
 4. โครงสร้างฐานข้อมูลทั้งชุดอยู่ที่ `supabase/schema_full.sql` (หรือ `supabase/migrations/` ตามลำดับ)
-5. ขึ้นเว็บด้วย Vercel (ทำครั้งเดียว): เข้า Vercel → Add New Project → Import repo `Data_set_web` จาก GitHub →
-   Framework: Vite, Build command `npm run build`, Output `dist` → ใส่ Environment Variables 2 ตัวจาก `.env.example`
-   (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) → Deploy
-   หลังจากนั้นทุก PR จะได้ลิงก์ preview และทุกครั้งที่ merge เข้า main เว็บจริงจะอัปเดตเอง
+5. ขึ้นเว็บด้วย Vercel: ดูหัวข้อ "ตั้งค่า CI/CD ครั้งแรก" ด้านล่าง
 
-### รอบการปรับเว็บ (CI/CD)
-ได้ฟีดแบ็กมา → แก้บน branch ใหม่ → เปิด Pull Request → GitHub Actions รันเทสต์และ build ให้อัตโนมัติ
-(ดูผลได้ที่แท็บ Actions หรือในหน้า PR ตาราง "Test results" จะบอกว่าเทสต์ไหนผ่าน) → ถ้าเขียวทั้งหมดค่อย merge → Vercel ขึ้นเว็บใหม่ให้
+### CI/CD ทำงานอย่างไร
+ทุก Pull Request และทุกครั้งที่ merge เข้า `main` GitHub Actions (`.github/workflows/ci.yml`) จะรันตามลำดับนี้
+1. **Lint and type check** (ESLint + TypeScript) และ **Tests** (ทุกเทสต์ + เทสต์โหมดเดโม ตาราง "Test results" ในหน้ารัน) รันพร้อมกัน
+2. **Build** สร้างเว็บและเดโม ทำต่อเมื่อขั้นที่ 1 ผ่านทั้งคู่
+3. **Deploy** ทำต่อเมื่อ build ผ่าน: PR → ขึ้นเว็บตัวอย่าง (environment `preview`), merge เข้า main → ขึ้นเว็บจริง (environment `production`)
+
+ถ้าขั้นไหนแดง ขั้นถัดไปจะไม่รัน จึงไม่มีโค้ดที่เทสต์ไม่ผ่านขึ้นเว็บ
+`vercel.json` ปิดการ deploy อัตโนมัติของ Vercel เองไว้ เว็บจะขึ้นผ่าน workflow นี้ทางเดียว
+Dependabot (`.github/dependabot.yml`) จะเปิด PR อัปเดตแพ็กเกจและ action ทุกสัปดาห์ และต้องผ่าน CI เหมือนกัน
+
+### ตั้งค่า CI/CD ครั้งแรก (ทำครั้งเดียว)
+1. สร้าง token: Vercel → รูปโปรไฟล์ → Account Settings → Tokens → Create Token (ตั้งชื่อเช่น `github-actions`, scope เลือกทีมของโปรเจกต์) → คัดลอกเก็บไว้
+2. หา ID 2 ตัว
+   - วิธีที่ 1: บนเครื่องรัน `npx vercel link` ในโฟลเดอร์โปรเจกต์ แล้วเปิด `.vercel/project.json` จะมี `orgId` และ `projectId` (โฟลเดอร์ `.vercel` ถูก ignore ไว้แล้ว ไม่ต้อง commit)
+   - วิธีที่ 2: Vercel → โปรเจกต์ `data-set-web` → Settings → General → **Project ID** และ Team Settings → General → **Team ID**
+3. ใส่ secret 3 ตัวใน GitHub: repo → Settings → Secrets and variables → Actions → New repository secret
+   - `VERCEL_TOKEN` = token จากข้อ 1
+   - `VERCEL_ORG_ID` = orgId / Team ID
+   - `VERCEL_PROJECT_ID` = projectId / Project ID
+4. เช็กว่าใน Vercel → โปรเจกต์ → Settings → Environment Variables มี `VITE_SUPABASE_URL` และ `VITE_SUPABASE_PUBLISHABLE_KEY` ทั้ง Preview และ Production
+   (ถ้าไม่มี workflow จะใช้ค่าสาธารณะจาก `.env.example` แทน)
+5. กัน merge โค้ดที่เทสต์ไม่ผ่าน: GitHub repo → Settings → Rules → Rulesets → New branch ruleset (หรือ Branches → Add branch protection rule)
+   - Target: branch `main`
+   - เปิด **Require a pull request before merging**
+   - เปิด **Require status checks to pass** แล้วเพิ่ม `Lint and type check`, `Tests`, `Build`
+   - ถ้าต้องการกดอนุมัติก่อนขึ้นเว็บจริง: Settings → Environments → `production` → Required reviewers ใส่ชื่อตัวเอง
+
+ก่อนใส่ secret ขั้น Deploy จะแดงพร้อมข้อความว่าขาด secret ตัวไหน ขั้นอื่นไม่กระทบ
+
+### รอบการปรับเว็บ
+ได้ฟีดแบ็กมา → แก้บน branch ใหม่ → เปิด Pull Request → รอ CI/CD เขียวทั้งหมดและลองเว็บตัวอย่าง → merge → เว็บจริงอัปเดตเอง
 ถ้ามีเทสต์ไหนไม่ผ่าน PR จะขึ้นกากบาทแดง ห้าม merge จนกว่าจะแก้
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
@@ -108,9 +133,12 @@ Questions: `src/data/questions.ts`. Products: `src/data/products.ts`. Type texts
 (including the JSONL leak check), quality flags and scoring (3000 random draws), the dashboard stats, and rows from the older version.
 `npm run test:demo` runs the demo-mode flow.
 
-`.github/workflows/ci.yml` runs on every pull request to `main` and every push to `main`: install (`npm ci`), type check,
-tests (each test listed), demo test, a **Test results** table on the run page, then both builds. A failing test fails the check.
-Deployment is done by Vercel's Git integration (see the Thai section above).
+`.github/workflows/ci.yml` (CI/CD) runs on every pull request to `main` and every push to `main`:
+`lint` (ESLint + `tsc -b`) and `test` (each test listed, demo test, a **Test results** table, JUnit artifact) in parallel →
+`build` (site + demo, uploaded as an artifact) → `deploy-preview` on pull requests / `deploy-production` on `main`,
+using the Vercel CLI (`vercel pull` → `vercel build` → `vercel deploy --prebuilt`) with the GitHub environments `preview` and `production`.
+Deploy needs the secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; `vercel.json` turns off Vercel's own Git deploys.
+Stale pull-request runs are cancelled; runs on `main` are never cancelled. Dependabot updates npm packages and actions weekly.
 
 ## Demo mode
 `npm run build:demo` builds into `dist-demo/` with `VITE_DEMO=1` (from `.env.demo`): no Supabase calls, answers stay in the
