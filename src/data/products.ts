@@ -1,10 +1,10 @@
 import type { ActivityId } from './questions'
 
-// Generic products (no brands, no copied images).
+// Generic products with no copied images. Speakers carry a real brand name (catalog spk-v4); other items have none.
 // Speakers come from one catalog with full attributes, so every speaker shown can become
 // a Like (picked) / Not Like (shown, not picked) example for fine-tuning.
 
-export const CATALOG_VERSION = 'spk-v3'
+export const CATALOG_VERSION = 'spk-v4'
 
 export type SpeakerField = 'speaker_type' | 'speaker_style' | 'speaker_sound' | 'speaker_price' | 'speaker_feature' | 'speaker_use'
 
@@ -85,6 +85,33 @@ export const SPEAKERS: Speaker[] = [
   { id: 'S60', name: 'ลำโพงตั้งโต๊ะกันน้ำ ใช้ในครัว', type: 'desktop', style: 'rugged', sound: 'vocal', price: 'budget', feature: 'waterproof', use: 'room', size: 'compact', color: 'white', thb: 790 },
 ]
 
+/**
+ * Real brands a speaker card can carry. Each card lists only brands that really sell that kind of speaker
+ * at roughly that price and look (a soundbar never gets a brand that makes no soundbars, a retro wood speaker
+ * leans to retro brands, a gaming one to gaming brands). For each person, one brand per card is drawn at random
+ * from its list, so the same model is seen under two or three brands across people. That keeps brand from being
+ * tied one-to-one to the other attributes, and the dataset can tell a liking for the brand apart from a liking
+ * for the type, sound or price. The brand shown is saved with the pick and with every Like / Not Like label.
+ */
+export const SPEAKER_BRANDS: Record<string, string[]> = {
+  S01: ['Anker Soundcore', 'Tribit', 'Xiaomi'], S02: ['Google', 'Amazon', 'Xiaomi'], S03: ['Edifier', 'Yamaha', 'Audioengine'], S04: ['JBL', 'Sony', 'LG'],
+  S05: ['JBL', 'Sony', 'Anker Soundcore'], S06: ['Marshall', 'Amazon', 'Google'], S07: ['Sonos', 'KEF', 'Audioengine'], S08: ['JBL', 'Sony'],
+  S09: ['Xiaomi', 'Tribit', 'Anker Soundcore'], S10: ['Apple', 'Google', 'Amazon'], S11: ['Edifier', 'Microlab'], S12: ['Anker Soundcore', 'Tribit', 'Xiaomi'],
+  S13: ['Aiwa', 'Philips'], S14: ['Marshall', 'Harman Kardon'], S15: ['Xiaomi', 'Amazon'], S16: ['Creative', 'Logitech', 'Microlab'],
+  S17: ['Aiwa', 'Philips'], S18: ['Amazon', 'Google', 'Xiaomi'], S19: ['Bang & Olufsen', 'Bose', 'Sonos'], S20: ['KEF', 'Yamaha', 'Audioengine'],
+  S21: ['Marshall', 'Anker Soundcore'], S22: ['JBL', 'Anker Soundcore', 'Tribit'], S23: ['Ultimate Ears', 'JBL'], S24: ['Bose', 'Ultimate Ears', 'JBL'],
+  S25: ['Google', 'Amazon'], S26: ['Amazon', 'Xiaomi'], S27: ['Amazon', 'Google', 'Xiaomi'], S28: ['Marshall', 'Sonos', 'Bose'],
+  S29: ['Bose', 'Sonos'], S30: ['Edifier', 'Creative'], S31: ['Edifier', 'Microlab'], S32: ['Philips', 'Aiwa'],
+  S33: ['Sonos', 'KEF', 'Bose'], S34: ['Microlab', 'Edifier'], S35: ['Aiwa', 'Philips'], S36: ['JBL', 'Sony'],
+  S37: ['Aiwa', 'Philips'], S38: ['Sony', 'JBL', 'Bose'], S39: ['Marshall', 'Aiwa'], S40: ['Sony', 'LG', 'JBL'],
+  S41: ['Samsung', 'LG', 'Sony'], S42: ['Samsung', 'Sony', 'JBL'], S43: ['Xiaomi', 'Creative', 'Edifier'], S44: ['Bose', 'Sonos', 'Samsung'],
+  S45: ['Razer', 'Creative'], S46: ['Yamaha', 'Philips'], S47: ['Sonos', 'Bose', 'Samsung', 'Sony'], S48: ['Xiaomi', 'Creative'],
+  S49: ['Xiaomi', 'Creative'], S50: ['LG', 'Aiwa'], S51: ['Logitech', 'Creative', 'Microlab'], S52: ['Yamaha', 'KRK', 'Audioengine'],
+  S53: ['Razer', 'Creative', 'Logitech'], S54: ['Marshall', 'Edifier'], S55: ['Logitech', 'Creative', 'Edifier'], S56: ['Google', 'Amazon'],
+  S57: ['Xiaomi', 'Anker Soundcore', 'Tribit'], S58: ['Edifier', 'Harman Kardon', 'Audioengine'], S59: ['Razer', 'Creative', 'Logitech'], S60: ['Xiaomi', 'Tribit', 'Anker Soundcore'],
+}
+export const BRANDS = [...new Set(Object.values(SPEAKER_BRANDS).flat())].sort()
+
 export const TH = {
   type: { portable: 'พกพา', smart: 'อัจฉริยะ', bookshelf: 'วางชั้น', party: 'ปาร์ตี้', soundbar: 'ซาวด์บาร์', desktop: 'ตั้งโต๊ะ/คอม' },
   style: { minimal: 'มินิมอล', retro: 'เรโทร', rugged: 'สายลุย', rgb: 'ไฟ RGB' },
@@ -104,8 +131,8 @@ const FIELD_KEY: Record<SpeakerField, keyof typeof TH> = {
 }
 
 /** English one-line description used in the fine-tuning export. */
-export function speakerText(s: Speaker): string {
-  return `${s.type} speaker, ${s.size}, ${s.color}, ${s.style} design, ${s.sound} sound, ${s.feature}, for ${s.use}, ${s.thb} THB (${s.price})`
+export function speakerText(s: Speaker, brand?: string | null): string {
+  return `${brand ? `${brand} ` : ''}${s.type} speaker, ${s.size}, ${s.color}, ${s.style} design, ${s.sound} sound, ${s.feature}, for ${s.use}, ${s.thb} THB (${s.price})`
 }
 
 export interface Option {
@@ -117,6 +144,8 @@ export interface Option {
   tone: string
   isSpeaker: boolean
   value?: string
+  /** Speakers: the brand shown on the card for this person. */
+  brand?: string
 }
 
 export interface Round {
@@ -161,9 +190,10 @@ export const musicCues = (before: { picked: string; picked_is_speaker: boolean }
 
 export const NONE_ID = 'none'
 
-export function speakerOption(s: Speaker, field?: SpeakerField): Option {
+export function speakerOption(s: Speaker, field?: SpeakerField, brand?: string): Option {
   const key = field ? FIELD_KEY[field] : undefined
   return {
+    ...(brand ? { brand } : {}),
     id: s.id,
     name: s.name,
     detail: `${TH.sound[s.sound]} · ${TH.feature[s.feature]} · ${TH_SIZE[s.size]} · ${s.thb.toLocaleString('th-TH')} บาท`,
@@ -251,6 +281,12 @@ function drawSpeakers(): Record<SceneRound, Speaker[]> | null {
     out[round] = pick
   }
   return out
+}
+
+/** One brand for this card, at random from the brands that really sell this kind of speaker. Never depends on an answer. */
+export const drawBrand = (s: Speaker): string => {
+  const list = SPEAKER_BRANDS[s.id]
+  return list[Math.floor(Math.random() * list.length)]
 }
 
 const N = (id: string, name: string, detail: string, icon: string, tone: string, value?: string): Option =>
@@ -364,7 +400,7 @@ export function buildRounds(): Round[] {
   for (let t = 0; !d && t < 500; t++) d = drawSpeakers()
   if (!d) throw new Error('could not draw speakers')
   // speakers in a scene record their type as picked_value, so the picks CSV shows which type won
-  const sp = (round: SceneRound) => d[round].map(s => speakerOption(s, 'speaker_type'))
+  const sp = (round: SceneRound) => d[round].map(s => speakerOption(s, 'speaker_type', drawBrand(s)))
   const R = (id: string, activity: ActivityId, kind: Round['kind'], prompt: string, hint: string, options: Option[], field?: SpeakerField, more: Partial<Round> = {}): Round =>
     // every round's options are shuffled per person, so no option (e.g. a speaker in a scene) always sits in the same slot
     ({ id, activity, kind, prompt, hint, options: kind === 'ask' ? options : shuffle(options), field, noneLabel: kind === 'check' || kind === 'ask' ? undefined : NONE_LABEL, seed: Math.floor(Math.random() * 2 ** 31), ...more })

@@ -29,6 +29,13 @@ describe('dataset stats', () => {
     expect(s.clean.total).toBeLessThanOrEqual(304)
     expect(s.clean.yes + s.clean.no).toBe(s.clean.total)
     expect(s.speakers.reduce((a, x) => a + x.shown, 0)).toBe(10 * TOTAL_SPEAKERS)
+    // every label carries the brand on its card, so the brand table adds up to all labels
+    expect(s.brandedLabels).toBe(10 * TOTAL_SPEAKERS)
+    expect(s.brands.reduce((a, x) => a + x.shown, 0)).toBe(10 * TOTAL_SPEAKERS)
+    expect(s.brands.reduce((a, x) => a + x.liked, 0)).toBe(s.labels.yes)
+    // rows from before 2.4.0 have no brand and stay out of the brand table
+    const old = computeStats(rows.map(r => ({ ...r, speaker_labels: r.speaker_labels.map(l => ({ ...l, brand: undefined })) })))
+    expect(old.brands).toHaveLength(0)
     expect(s.positions.reduce((a, p) => a + p.n, 0)).toBe(s.time.picks - s.none.none)
     expect(s.mbti.find(m => m.key === 'INTJ')!.n + s.mbti.find(m => m.key === 'ENFP')!.n).toBe(10)
     const t = statsText(s)
@@ -38,6 +45,7 @@ describe('dataset stats', () => {
   it('renders charts with data and an empty state with none', () => {
     render(<Analytics rows={rows} />)
     expect(screen.getByTestId('analytics').textContent).not.toMatch(/NaN|undefined|Infinity/)
+    expect(document.querySelectorAll('[data-brand-row]').length).toBe(s.brands.length)
     expect(screen.getAllByText('80%').length).toBeGreaterThanOrEqual(2)
     cleanup()
     render(<Analytics rows={[]} />)

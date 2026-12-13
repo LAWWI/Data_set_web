@@ -15,6 +15,8 @@ export interface Pick {
   built_on?: string | null
   /** Steps with a music item: true when it was swapped in because earlier picks showed an interest in music. */
   music?: boolean | null
+  /** The brand shown on the picked speaker (absent when no speaker was picked, and in rows before 2.4.0). */
+  brand?: string | null
 }
 
 /** One pick step: a grid of options (shuffled order given by the caller) and a "none" button. */
@@ -34,7 +36,8 @@ export function PickStep({ round, order, chosen, onChoose }: {
             <div className="flex aspect-square w-full max-w-28 items-center justify-center rounded-2xl p-3" style={{ background: `${o.tone}22` }}>
               <ProductIcon icon={o.icon} tone={o.tone} />
             </div>
-            <span className="mt-2 font-semibold leading-snug">{o.name}</span>
+            {o.brand ? <span className="mt-2 text-xs font-bold uppercase tracking-wide text-ink/70" data-brand={o.brand}>{o.brand}</span> : null}
+            <span className={`${o.brand ? 'mt-0.5' : 'mt-2'} font-semibold leading-snug`}>{o.name}</span>
             {o.detail ? <span className="mt-1 text-sm text-ink/60">{o.detail}</span> : null}
           </button>
         ))}

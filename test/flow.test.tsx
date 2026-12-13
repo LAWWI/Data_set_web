@@ -72,11 +72,17 @@ describe('full participant flow', () => {
     expect(row.speaker_labels.filter((l: any) => l.basis === 'other_item')).toHaveLength(0)
     // linked steps: the workout gear followed "running"; a speaker picked early on swaps the music item in later
     expect(row.product_picks.find((p: any) => p.round === 'workout_gear').built_on).toBe('wo_run')
+    // the brand on each card is saved with the pick and with the labels
+    for (const p of row.product_picks.filter((x: any) => x.picked_is_speaker)) {
+      expect(p.brand).toBeTruthy()
+      expect(row.speaker_labels.find((l: any) => l.item === p.picked).brand).toBe(p.brand)
+    }
+    expect(row.speaker_labels.every((l: any) => typeof l.brand === 'string' && l.brand.length > 0)).toBe(true)
     for (const id of ['desk_finish', 'trip_gear', 'beach_pack', 'game_setup', 'party_bring']) expect(row.product_picks.find((p: any) => p.round === id).music).toBe(true)
     expect(row.product_picks.find((p: any) => p.round === 'party_bring').shown).toContain('pb_mic')
     expect(row.speaker_labels.filter((l: any) => l.round === 'party_bring').every((l: any) => l.music === true)).toBe(true)
     expect(new Set(row.speaker_labels.map((l: any) => l.item)).size).toBe(TOTAL_SPEAKERS)
-    expect(row.catalog_version).toBe('spk-v3')
+    expect(row.catalog_version).toBe('spk-v4')
     expect(row.attention_passed).toBe(true)
     expect(row.none_rounds).toBe(1)
     expect(row.quality_flags).toEqual([])
@@ -87,7 +93,7 @@ describe('full participant flow', () => {
     expect(tv.picked_is_speaker).toBe(true)
     expect(row.speaker_type).toBe(tv.picked_value)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
-    expect(row.app_version).toBe('2.3.0')
+    expect(row.app_version).toBe('2.4.0')
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     console.log('ROW', JSON.stringify(row).slice(0, 600))
     cleanup()

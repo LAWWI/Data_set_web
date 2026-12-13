@@ -1,6 +1,6 @@
 // Dataset quality statistics, computed live from the exported rows. No invented numbers:
 // every figure below is a count or ratio over the rows passed in.
-import { SPEAKERS } from '../data/products'
+import { BRANDS, SPEAKERS } from '../data/products'
 import { TYPE_INFO } from '../data/types'
 import { cleanRows, type Label } from './labels'
 
@@ -60,6 +60,13 @@ export function computeStats(rows: Row[]) {
     const liked = mine.filter(l => l.label === 'Yes').length
     return { id: s.id, name: s.name, shown: mine.length, liked, rate: pct(liked, mine.length) }
   }).sort((a, b) => b.rate - a.rate || b.shown - a.shown)
+  // brand shown on the card (2.4.0 on); older labels have none and are left out
+  const branded = labels.filter(l => l.brand)
+  const brands = BRANDS.map(b => {
+    const mine = branded.filter(l => l.brand === b)
+    const liked = mine.filter(l => l.label === 'Yes').length
+    return { brand: b, shown: mine.length, liked, rate: pct(liked, mine.length) }
+  }).filter(b => b.shown).sort((a, b) => b.rate - a.rate || b.shown - a.shown)
   const shownCounts = speakers.map(s => s.shown)
   const coverage = {
     catalog: SPEAKERS.length,
@@ -92,7 +99,7 @@ export function computeStats(rows: Row[]) {
   return {
     n, okN, okPct: pct(okN, n), filteredN: n - okN,
     attention: { known: attKnown.length, passed: attPassed, pct: pct(attPassed, attKnown.length) },
-    flags, labels: yn(labels), clean: yn(clean), basis, speakers, coverage, mbti,
+    flags, labels: yn(labels), clean: yn(clean), basis, speakers, brands, brandedLabels: branded.length, coverage, mbti,
     timeBins, time, none: { rounds: withNone.length, none: noneN, pct: pct(noneN, withNone.length) }, positions,
     durationMedianSec: quantile(durations, 0.5), devices, ages,
   }
@@ -109,6 +116,7 @@ export function statsText(s: Stats): string {
   L.push(`ป้ายทั้งหมด ${s.labels.total} · Yes ${s.labels.yes} (${s.labels.yesPct}%) · No ${s.labels.no}`)
   L.push(`ป้ายชุดคุณภาพดี ${s.clean.total} · Yes ${s.clean.yes} (${s.clean.yesPct}%) · No ${s.clean.no}`)
   L.push(`ลำโพงที่ถูกแสดงอย่างน้อย 1 ครั้ง ${s.coverage.seen}/${s.coverage.catalog} รุ่น · แสดงต่อรุ่น ต่ำสุด ${s.coverage.min} สูงสุด ${s.coverage.max} เฉลี่ย ${s.coverage.mean}`)
+  if (s.brands.length) L.push(`อัตราความชอบตามแบรนด์ (จาก ${s.brandedLabels} ป้ายที่มีแบรนด์): ${s.brands.map(b => `${b.brand} ${b.rate}% (${b.liked}/${b.shown})`).join(', ')}`)
   L.push(`เวลาต่อรอบ: มัธยฐาน ${(s.time.median / 1000).toFixed(1)} วิ (ควอไทล์ 1 ${(s.time.p25 / 1000).toFixed(1)} วิ, ควอไทล์ 3 ${(s.time.p75 / 1000).toFixed(1)} วิ) จาก ${s.time.picks} รอบ`)
   L.push(`กด "ไม่ถูกใจสักอัน" ${s.none.none}/${s.none.rounds} รอบ (${s.none.pct}%)`)
   L.push(`ตำแหน่งที่เลือก: ${s.positions.map(p => `${p.label} ${p.pct}%`).join(', ')} (ช่องที่ 1–6 มีทุกรอบ ช่องที่ 7–8 มีเฉพาะรอบ 8 ตัวเลือก)`)

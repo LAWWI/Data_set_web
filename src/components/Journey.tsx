@@ -134,6 +134,7 @@ export function Journey({ rounds, onDone, saving, error }: {
     const next = { ...picks, [round.id]: {
       round: round.id, kind: round.kind, activity: round.activity, field: round.field ?? null, shown: round.options.map(x => x.id),
       picked: o ? o.id : NONE_ID, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms,
+      ...(o?.brand ? { brand: o.brand } : {}),
       ...(round.link ? { built_on: round.builtOn ?? null } : {}), ...(round.musicSwap ? { music: round.music ?? null } : {}),
     } }
     setPicks(next)

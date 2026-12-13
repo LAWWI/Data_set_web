@@ -144,6 +144,28 @@ export function Analytics({ rows }: { rows: Row[] }) {
         <button className="mt-2 min-h-11 text-sm underline" onClick={() => setAllSpk(!allSpk)}>{allSpk ? 'แสดงแค่ 10 อันดับแรก' : `แสดงทั้งหมด ${s.speakers.length} รุ่น`}</button>
       </Card>
 
+      <Card title="แบรนด์: ถูกแสดงกี่ครั้ง ถูกเลือกกี่ %" note={s.brands.length ? `จาก ${s.brandedLabels} ป้ายที่มีแบรนด์ (รุ่น 2.4.0 ขึ้นไป) · แบรนด์ของแต่ละรุ่นสุ่มจาก 2–4 แบรนด์ที่ขายลำโพงแบบนั้นจริง` : 'ยังไม่มีคำตอบที่มีแบรนด์ (เริ่มเก็บตั้งแต่รุ่น 2.4.0)'}>
+        {s.brands.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-ink/60"><th className="p-1.5">แบรนด์</th><th className="p-1.5 text-right">แสดง</th><th className="p-1.5 text-right">เลือก</th><th className="p-1.5 w-1/3">อัตราความชอบ</th></tr></thead>
+              <tbody>
+                {s.brands.map(x => (
+                  <tr key={x.brand} className="border-t border-ink/10" data-brand-row={x.brand}>
+                    <td className="p-1.5">{x.brand}</td>
+                    <td className="p-1.5 text-right tabular-nums">{x.shown}</td>
+                    <td className="p-1.5 text-right tabular-nums">{x.liked}</td>
+                    <td className="p-1.5">
+                      <div className="flex items-center gap-2"><span className="h-3 flex-1 rounded bg-ink/5"><span className="block h-3 rounded bg-mint" style={{ width: `${x.rate}%` }} /></span><span className="w-12 text-right tabular-nums">{x.rate}%</span></div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </Card>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title="อุปกรณ์"><Bars data={s.devices} /></Card>
         <Card title="ช่วงอายุ"><Bars data={s.ages} /></Card>

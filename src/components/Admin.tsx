@@ -47,10 +47,10 @@ export function Admin() {
       response_id: r.id, created_at: r.created_at, mbti_type: r.mbti_type, round: p.round, kind: p.kind, field: p.field,
       picked: p.picked, picked_value: p.picked_value, picked_is_speaker: p.picked_is_speaker,
       picked_position: p.picked === 'none' ? 0 : (p.shown ?? []).indexOf(p.picked) + 1, shown: (p.shown ?? []).join('|'), ms: p.ms,
-      built_on: p.built_on ?? '', music_variant: p.music === undefined || p.music === null ? '' : p.music ? 1 : 0,
+      picked_brand: p.brand ?? '', built_on: p.built_on ?? '', music_variant: p.music === undefined || p.music === null ? '' : p.music ? 1 : 0,
       quality_flags: (r.quality_flags ?? []).join('|'), quality_ok: r.quality_ok,
     })
-    return toCsv(long, ['response_id', 'created_at', 'mbti_type', 'round', 'kind', 'field', 'picked', 'picked_value', 'picked_is_speaker', 'picked_position', 'shown', 'ms', 'built_on', 'music_variant', 'quality_flags', 'quality_ok'])
+    return toCsv(long, ['response_id', 'created_at', 'mbti_type', 'round', 'kind', 'field', 'picked', 'picked_value', 'picked_is_speaker', 'picked_brand', 'picked_position', 'shown', 'ms', 'built_on', 'music_variant', 'quality_flags', 'quality_ok'])
   }
   const exportPicks = () => download(`mbti_dataset_picks_${stamp}.csv`, picksCsv())
   const labelsCsv = () => toCsv(labelRows(rows ?? []), LABEL_COLUMNS)
