@@ -19,7 +19,7 @@ export function Consent({ onStart }: { onStart: () => void }) {
       <section className="grid items-center gap-6 sm:grid-cols-[1.1fr_1fr]">
         <div>
           <h1 className="font-display text-4xl leading-tight sm:text-5xl">บุคลิกแบบไหน<br />ชอบของแบบไหน?</h1>
-          <p className="mt-3 text-lg text-ink/80">เล่น 4 กิจกรรมสั้น ๆ แต่งบ้าน ไปเที่ยว จัดมุมทำงาน และปาร์ตี้ ระหว่างทางตอบว่าคุณเป็นแบบไหน แล้วรู้ผลบุคลิกภาพ 16 แบบของคุณ ใช้เวลาประมาณ 6–8 นาที</p>
+          <p className="mt-3 text-lg text-ink/80">เล่น 8 กิจกรรมสั้น ๆ ตั้งแต่แต่งบ้าน ทำอาหาร ไปแคมป์ ไปทะเล จนถึงปาร์ตี้ ระหว่างทางตอบว่าคุณเป็นแบบไหน แล้วรู้ผลบุคลิกภาพ 16 แบบของคุณ ใช้เวลาประมาณ 8–10 นาที</p>
           {count !== null && count > 0 ? <p className="mt-2 text-sm text-ink/60">มีคนร่วมสนุกแล้ว {count.toLocaleString('th-TH')} คน</p> : null}
         </div>
         <div className="grid grid-cols-4 gap-2" aria-hidden="true">

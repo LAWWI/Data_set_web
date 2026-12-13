@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import App from '../src/App'
-import { ROUND_IDS, PER_STEP, AUDIO_SPEAKERS } from '../src/data/products'
+import { ROUND_IDS, SCENE_SPEAKERS, TOTAL_SPEAKERS, type SceneRound } from '../src/data/products'
 import { walkJourney } from './walk'
 
 const calls: { url: string; method: string; body: any }[] = []
@@ -19,7 +19,7 @@ beforeAll(() => {
 })
 
 describe('full participant flow', () => {
-  it('consent → 4 activities (32 items, 15 picks, one step skipped) → age → saved → result', async () => {
+  it('consent → 8 activities (48 items, 21 picks, no direct music question) → age → saved → result', async () => {
     render(<App />)
     const start = screen.getByRole('button', { name: 'เริ่มทำแบบทดสอบ' }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
@@ -30,29 +30,24 @@ describe('full participant flow', () => {
     expect(start.disabled).toBe(false)
     fireEvent.click(start)
 
-    // Personality items aiming for INTJ; picks: a speaker whenever one is shown, "none" in the party music step,
-    // "I don't listen" at the desk (so the desk "listen with what?" step is skipped), the bottle in the attention check.
+    // Personality items aiming for INTJ; picks: a speaker whenever one is shown, except "none" in the party scene
+    // and the sport earbuds in the workout scene; the bottle in the attention check.
     const { seenRounds, speakers } = walkJourney('INTJ', (round, opts, none) => {
       const spk = opts.filter(o => /^S\d+$/.test(o.dataset.option!))
       if (round === 'trip_check') { expect(none).toBeUndefined(); return opts.find(o => o.dataset.option === 'chk_bottle')! }
-      if (round === 'trip_music' || round === 'desk_music') {
-        expect(none).toBeUndefined(); expect(spk).toHaveLength(0)
-        return opts.find(o => o.dataset.option === (round === 'desk_music' ? 'music_no' : 'music_yes'))!
-      }
       expect(none).toBeTruthy()
-      if (round === 'home_speaker') expect(spk).toHaveLength(PER_STEP)
-      else if (round in AUDIO_SPEAKERS) {
-        expect(spk).toHaveLength(AUDIO_SPEAKERS[round as keyof typeof AUDIO_SPEAKERS])
-        expect(opts.some(o => o.dataset.option === 'audio_phone' || o.dataset.option === 'audio_overear')).toBe(true)
-      } else if (round === 'home_decor' || round === 'trip_gear') expect(spk).toHaveLength(1)
-      else expect(spk).toHaveLength(0)
+      if (round in SCENE_SPEAKERS) {
+        expect(spk).toHaveLength(SCENE_SPEAKERS[round as SceneRound])
+        expect(opts.length - spk.length).toBeGreaterThanOrEqual(4)
+      } else expect(spk).toHaveLength(0)
       expect(opts.length).toBeGreaterThanOrEqual(5)
-      if (round === 'party_audio') return none!
+      if (round === 'party_bring') return none!
+      if (round === 'workout_gear') return opts.find(o => o.dataset.option === 'wg_earbuds')!
       return spk[0] ?? opts[0]
     })
-    expect(seenRounds).toEqual(ROUND_IDS.filter(r => r !== 'desk_audio'))
+    expect(seenRounds).toEqual(ROUND_IDS)
     expect(new Set(speakers).size).toBe(speakers.length)
-    expect(speakers).toHaveLength(15)
+    expect(speakers).toHaveLength(TOTAL_SPEAKERS)
     fireEvent.click(screen.getByText('23–29'))
     fireEvent.click(screen.getByRole('button', { name: 'ดูผลบุคลิกภาพของฉัน' }))
     await waitFor(() => screen.getByText('INTJ'))
@@ -62,28 +57,31 @@ describe('full participant flow', () => {
     expect(ins).toHaveLength(1)
     const row = ins[0].body
     expect(row.mbti_type).toBe('INTJ')
-    expect(row.quiz_answers).toHaveLength(32)
+    expect(row.quiz_answers).toHaveLength(48)
+    expect(new Set(row.quiz_answers.map((a: any) => a.activity)).size).toBe(8)
     expect(row.axis_scores).toEqual({ E: 0, I: 100, S: 0, N: 100, T: 100, F: 0, J: 100, P: 0 })
-    expect(row.product_picks).toHaveLength(15)
-    expect(row.product_picks.some((p: any) => p.round === 'desk_audio')).toBe(false)
-    expect(row.mixed_rounds).toBe(4)
-    expect(row.speaker_in_mixed).toBe(3)
+    expect(row.product_picks).toHaveLength(21)
+    expect(row.product_picks.some((p: any) => /music|audio/.test(p.round))).toBe(false)
+    expect(row.mixed_rounds).toBe(9)
+    expect(row.speaker_in_mixed).toBe(7)
     expect(row.age_range).toBe('23–29')
-    expect(row.speaker_labels).toHaveLength(15)
-    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(4)
-    expect(row.speaker_labels.filter((l: any) => l.basis === 'none_of_these')).toHaveLength(4)
-    expect(new Set(row.speaker_labels.map((l: any) => l.item)).size).toBe(15)
+    expect(row.speaker_labels).toHaveLength(TOTAL_SPEAKERS)
+    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(7)
+    expect(row.speaker_labels.filter((l: any) => l.basis === 'none_of_these')).toHaveLength(SCENE_SPEAKERS.party_bring)
+    expect(row.speaker_labels.filter((l: any) => l.basis === 'other_item')).toHaveLength(SCENE_SPEAKERS.workout_gear)
+    expect(new Set(row.speaker_labels.map((l: any) => l.item)).size).toBe(TOTAL_SPEAKERS)
     expect(row.catalog_version).toBe('spk-v3')
     expect(row.attention_passed).toBe(true)
     expect(row.none_rounds).toBe(1)
     expect(row.quality_flags).toEqual([])
     expect(row.quality_ok).toBe(true)
     expect(row.median_pick_ms).toBeGreaterThanOrEqual(1500)
-    // speaker_* columns describe the speaker placed in the home
-    const home = row.product_picks.find((p: any) => p.round === 'home_speaker')
-    expect(row.speaker_style).toBe(home.picked_value)
+    // speaker_* columns describe the speaker placed by the TV; the pick itself records that speaker's type
+    const tv = row.product_picks.find((p: any) => p.round === 'home_tv')
+    expect(tv.picked_is_speaker).toBe(true)
+    expect(row.speaker_type).toBe(tv.picked_value)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
-    expect(row.app_version).toBe('2.1.0')
+    expect(row.app_version).toBe('2.2.0')
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     console.log('ROW', JSON.stringify(row).slice(0, 600))
     cleanup()

@@ -5,7 +5,7 @@ import { ITEM_BY_ID } from '../src/data/questions'
 export function walkJourney(aim: string, pickFor: (round: string, options: HTMLElement[], none?: HTMLElement) => HTMLElement) {
   const seenRounds: string[] = []
   const speakers: string[] = []
-  for (let guard = 0; guard < 80; guard++) {
+  for (let guard = 0; guard < 150; guard++) {
     if (screen.queryByText('ครบทุกกิจกรรมแล้ว!')) return { seenRounds, speakers }
     const start = screen.queryByRole('button', { name: 'เริ่มกิจกรรม' })
     if (start) { fireEvent.click(start); continue }
@@ -40,7 +40,7 @@ export function makeRow(id: string) {
   const rounds = buildRounds()
   const picks = rounds.map((r, k) => {
     const spk = r.options.find(o => o.isSpeaker)
-    const picked = r.kind === 'check' ? r.expect! : r.kind === 'ask' ? 'music_yes' : r.id === 'party_audio' ? 'none' : (spk ?? r.options[k % r.options.length]).id
+    const picked = r.kind === 'check' ? r.expect! : r.id === 'party_bring' ? 'none' : (spk ?? r.options[k % r.options.length]).id
     const o = r.options.find(x => x.id === picked)
     return { round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked,
       picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: 3000 + k * 200 }
@@ -51,6 +51,6 @@ export function makeRow(id: string) {
   })
   const { type, scores } = scoreQuiz(answers)
   return { id, created_at: new Date().toISOString(), mbti_type: type, axis_scores: scores, quiz_answers: answers, product_picks: picks,
-    speaker_labels: buildLabels(rounds, picks), catalog_version: CATALOG_VERSION, speaker_in_mixed: 2, mixed_rounds: 2,
+    speaker_labels: buildLabels(rounds, picks), catalog_version: CATALOG_VERSION, speaker_in_mixed: 8, mixed_rounds: 9,
     device: 'mobile', age_range: '23–29', duration_sec: 420, ...assessQuality(rounds, picks, 420, answers) }
 }

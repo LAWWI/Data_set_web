@@ -1,13 +1,14 @@
 // Personality items, built on how real type tests work:
 // - The official MBTI uses 93–144 forced-choice items over four dichotomies (E–I, S–N, T–F, J–P).
 // - The open-source OEJTS rates each item on a 5-point scale between two opposite descriptions.
-// Here: 32 items (8 per dichotomy), each a 5-point scale between two opposite behaviours,
-// written to fit the activity the person is doing. Half the items put the first pole on the left
-// and half on the right, so answering the same side every time doesn't push one way.
+// Here: 48 items (12 per dichotomy), each a 5-point scale between two opposite behaviours,
+// written to fit the activity the person is doing. Every activity covers all four dichotomies
+// (8 items in home / desk / trip / party, 4 in kitchen / workout / beach / game). Half the items
+// put the first pole on the left and half on the right, so answering the same side every time doesn't push one way.
 // Not an official MBTI® test.
 export type Axis = 'EI' | 'SN' | 'TF' | 'JP'
 export type Pole = 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P'
-export type ActivityId = 'home' | 'trip' | 'desk' | 'party'
+export type ActivityId = 'home' | 'desk' | 'kitchen' | 'trip' | 'workout' | 'beach' | 'game' | 'party'
 
 export interface Item {
   id: string
@@ -48,6 +49,26 @@ export const ITEMS: Item[] = [
   it('d6', 'desk', 'TF', 'F', 'ตัดสินใจโดยนึกถึงว่าทีมจะรู้สึกยังไง', 'T', 'ตัดสินใจจากข้อมูลและผลลัพธ์ แม้บางคนจะไม่ชอบ'),
   it('d7', 'desk', 'JP', 'J', 'ทำงานเสร็จก่อนกำหนด ไม่ชอบมีงานค้าง', 'P', 'ไอเดียดีมักมาตอนใกล้ส่ง แล้วทำทีเดียว'),
   it('d8', 'desk', 'JP', 'P', 'โต๊ะรก ๆ หน่อย แต่รู้ว่าของอยู่ตรงไหน', 'J', 'โต๊ะเป็นระเบียบ ของทุกชิ้นมีที่ของมัน'),
+  // ทำอาหารมื้อเย็น
+  it('k1', 'kitchen', 'EI', 'E', 'ชวนเพื่อนหรือคนในบ้านมาทำด้วยกัน คุยกันไปด้วย', 'I', 'ทำคนเดียวเงียบ ๆ ได้อยู่กับความคิดตัวเอง'),
+  it('k2', 'kitchen', 'SN', 'N', 'ชอบดัดแปลงสูตร ลองใส่อะไรใหม่ ๆ', 'S', 'ทำตามสูตรเป๊ะ ตวงทุกอย่างตามที่เขียน'),
+  it('k3', 'kitchen', 'TF', 'T', 'เลือกเมนูจากความคุ้มค่าและเวลาที่มี', 'F', 'เลือกเมนูที่คนกินจะชอบและมีความสุข'),
+  it('k4', 'kitchen', 'JP', 'P', 'เปิดตู้เย็นดูว่ามีอะไร แล้วค่อยคิดเมนู', 'J', 'วางแผนเมนูไว้ก่อน แล้วซื้อของตามลิสต์'),
+  // ออกกำลังกาย
+  it('w1', 'workout', 'EI', 'I', 'ออกกำลังคนเดียว ได้โฟกัสกับตัวเอง', 'E', 'ชอบคลาสกลุ่ม หรือมีเพื่อนไปด้วย'),
+  it('w2', 'workout', 'SN', 'S', 'ทำตามโปรแกรมที่มีคนพิสูจน์แล้วว่าได้ผล', 'N', 'ลองกีฬาหรือท่าใหม่ ๆ ไปเรื่อย ๆ ไม่ซ้ำเดิม'),
+  it('w3', 'workout', 'TF', 'F', 'เพื่อนยังทำท่าไม่ถูก ก็ให้กำลังใจก่อน', 'T', 'เพื่อนยังทำท่าไม่ถูก ก็บอกตรง ๆ ว่าผิดตรงไหน'),
+  it('w4', 'workout', 'JP', 'J', 'มีตารางออกกำลังที่แน่นอนทุกสัปดาห์', 'P', 'ว่างตอนไหน อยากทำตอนไหน ก็ไปตอนนั้น'),
+  // วันหยุดริมทะเล
+  it('b1', 'beach', 'EI', 'E', 'ชอบหาดที่คึกคัก มีคนและกิจกรรมเยอะ', 'I', 'ชอบหาดเงียบ ๆ นั่งมองทะเลไปเรื่อย ๆ'),
+  it('b2', 'beach', 'SN', 'N', 'มองทะเลแล้วชอบคิดฝันถึงเรื่องต่าง ๆ', 'S', 'ชอบสัมผัสทราย ลม และของอร่อยตรงหน้า'),
+  it('b3', 'beach', 'TF', 'T', 'หารค่าใช้จ่ายตามที่แต่ละคนใช้จริง ยุติธรรมดี', 'F', 'หารเท่ากันไปเลย ไม่อยากให้ใครรู้สึกไม่ดี'),
+  it('b4', 'beach', 'JP', 'P', 'ไปถึงแล้วค่อยหาที่นั่ง หาของกิน', 'J', 'จองที่พักและร้านอาหารไว้ก่อนออกเดินทาง'),
+  // คืนเล่นเกม
+  it('g1', 'game', 'EI', 'I', 'ชอบเกมเล่นคนเดียว ได้ดำดิ่งในเรื่อง', 'E', 'ชอบเกมที่ได้เล่นกับคนอื่น ยิ่งคุยกันยิ่งสนุก'),
+  it('g2', 'game', 'SN', 'S', 'ชอบเกมที่สมจริง อิงโลกจริง', 'N', 'ชอบเกมโลกแฟนตาซี มีเรื่องราวให้ตีความ'),
+  it('g3', 'game', 'TF', 'F', 'เล่นให้ทุกคนสนุก แพ้ก็ไม่เป็นไร', 'T', 'เล่นเพื่อหาวิธีชนะที่ดีที่สุด'),
+  it('g4', 'game', 'JP', 'J', 'วางกลยุทธ์ตั้งแต่ต้นเกม แล้วเล่นตามแผน', 'P', 'ดูสถานการณ์ แล้วด้นสดไปเรื่อย ๆ'),
   // ปาร์ตี้ที่บ้าน
   it('p1', 'party', 'EI', 'E', 'เดินไปทักคนที่ไม่รู้จักได้สบาย ๆ', 'I', 'อยู่กับคนที่รู้จักแล้ว คุยกันลึก ๆ'),
   it('p2', 'party', 'EI', 'I', 'งานเลิกแล้วรู้สึกหมดแรง อยากอยู่เงียบ ๆ', 'E', 'งานเลิกแล้วยังมีพลัง อยากไปต่อ'),

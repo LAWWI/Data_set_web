@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
-import { buildRounds } from '../src/data/products'
+import { buildRounds, TOTAL_SPEAKERS } from '../src/data/products'
 import { buildLabels } from '../src/lib/labels'
 import { assessQuality } from '../src/lib/quality'
 import { computeStats, statsText } from '../src/lib/stats'
@@ -29,10 +29,10 @@ describe('dataset stats', () => {
     expect(s.attention.passed).toBe(8); expect(s.attention.pct).toBe(80)
     expect(s.flags.find(f => f.key === 'too_fast')!.n).toBe(2)
     expect(s.flags.find(f => f.key === 'all_none')!.n).toBe(2)
-    expect(s.labels.total).toBe(180)
+    expect(s.labels.total).toBe(10 * TOTAL_SPEAKERS)
     expect(s.clean.total).toBeLessThanOrEqual(304)
     expect(s.clean.yes + s.clean.no).toBe(s.clean.total)
-    expect(s.speakers.reduce((a, x) => a + x.shown, 0)).toBe(180)
+    expect(s.speakers.reduce((a, x) => a + x.shown, 0)).toBe(10 * TOTAL_SPEAKERS)
     expect(s.positions.reduce((a, p) => a + p.n, 0)).toBe(s.time.picks - s.none.none)
     expect(s.mbti.find(m => m.key === 'INTJ')!.n + s.mbti.find(m => m.key === 'ENFP')!.n).toBe(10)
     const t = statsText(s)

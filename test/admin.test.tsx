@@ -2,6 +2,7 @@ import { it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { makeRow } from './walk'
 import App from '../src/App'
+import { TOTAL_SPEAKERS, SCENE_SPEAKERS, ROUND_IDS } from '../src/data/products'
 
 it('admin page loads rows with key and builds CSVs', async () => {
   const row = makeRow('r1')
@@ -31,11 +32,11 @@ it('admin page loads rows with key and builds CSVs', async () => {
   const jl = (await blobs[2].text()).trim().split('\n').map(l => JSON.parse(l))
   const lab = (await blobs[3].text()).replace('\uFEFF', '').split('\r\n')
   const clean = (await blobs[4].text()).trim().split('\n').map(l => JSON.parse(l))
-  expect(jl).toHaveLength(36)
-  expect(jl.filter(j => j.output === 'Yes.')).toHaveLength(10)
-  expect(jl.filter(j => j.meta.quality_ok === false)).toHaveLength(18)
-  expect(jl.filter(j => j.meta.basis === 'none_of_these')).toHaveLength(8)
-  expect(clean).toHaveLength(18)
+  expect(jl).toHaveLength(2 * TOTAL_SPEAKERS)
+  expect(jl.filter(j => j.output === 'Yes.')).toHaveLength(2 * 8)
+  expect(jl.filter(j => j.meta.quality_ok === false)).toHaveLength(TOTAL_SPEAKERS)
+  expect(jl.filter(j => j.meta.basis === 'none_of_these')).toHaveLength(2 * SCENE_SPEAKERS.party_bring)
+  expect(clean).toHaveLength(TOTAL_SPEAKERS)
   // no answer leak: within one response and one step, every line has the same input apart from the target speaker
   const groups = new Map<string, Set<string>>()
   for (const j of jl) {
@@ -47,7 +48,7 @@ it('admin page loads rows with key and builds CSVs', async () => {
   }
   for (const h of groups.values()) expect(h.size).toBe(1)
   expect(clean.every(j => j.meta.quality_ok === true && j.meta.basis !== 'other_item')).toBe(true)
-  expect(lab).toHaveLength(37)
+  expect(lab).toHaveLength(2 * TOTAL_SPEAKERS + 1)
   expect(lab[0]).toContain('size')
   expect(lab[0]).toContain('color')
   expect(lab[0]).toContain('quality_ok')
@@ -57,7 +58,7 @@ it('admin page loads rows with key and builds CSVs', async () => {
   const wl = wide.replace('﻿', '').split('\r\n'), ll = long.replace('﻿', '').split('\r\n')
   console.log(wl[0]); console.log(wl[1]); console.log(ll[0]); console.log(ll[1])
   expect(wl).toHaveLength(3)
-  expect(ll).toHaveLength(33)
+  expect(ll).toHaveLength(2 * ROUND_IDS.length + 1)
   expect(wl[0]).toContain('quality_flags')
   expect(wl[0]).toContain('pick_trip_check')
   expect(wl[0]).toContain('item_h1')

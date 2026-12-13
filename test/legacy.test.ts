@@ -2,6 +2,7 @@
 // Exports and the dashboard must keep working with those rows mixed with new ones, and keep their answers.
 import { it, expect } from 'vitest'
 import { makeRow } from './walk'
+import { TOTAL_SPEAKERS } from '../src/data/products'
 import { extraColumns, flatten } from '../src/lib/flatten'
 import { labelRows, toJsonl } from '../src/lib/labels'
 import { computeStats } from '../src/lib/stats'
@@ -38,7 +39,7 @@ it('keeps rows from the older version usable in every export', () => {
   const labels = labelRows(rows)
   expect(labels.filter(l => l.response_id === 'old1')).toHaveLength(2)
   const jsonl = toJsonl(rows).trim().split('\n').map(l => JSON.parse(l))
-  expect(jsonl).toHaveLength(2 + 18)
+  expect(jsonl).toHaveLength(2 + TOTAL_SPEAKERS)
   for (const j of jsonl) expect(j.input).not.toMatch(/undefined/)
 
   const s = computeStats(rows)
