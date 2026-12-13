@@ -18,29 +18,64 @@ Built for the Verdict senior project (CE69-30). React 19 + TypeScript + Tailwind
    จากนั้นเปิด `/#admin` บนเว็บแล้วใส่รหัสนี้ (ระบบเก็บแค่ค่า hash ไม่เก็บรหัสจริง)
 3. ใส่ช่องทางติดต่อผู้ทำวิจัยใน `src/config.ts` (ค่า `CONTACT`) ก่อนเปิดให้คนทั่วไปทำ
 4. โครงสร้างฐานข้อมูลทั้งชุดอยู่ที่ `supabase/schema_full.sql` (หรือ `supabase/migrations/` ตามลำดับ)
-5. ขึ้นเว็บด้วย Vercel (ทำครั้งเดียว): เข้า Vercel → Add New Project → Import repo `Data_set_web` จาก GitHub →
-   Framework: Vite, Build command `npm run build`, Output `dist` → ใส่ Environment Variables 2 ตัวจาก `.env.example`
-   (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) → Deploy
-   หลังจากนั้นทุก PR จะได้ลิงก์ preview และทุกครั้งที่ merge เข้า main เว็บจริงจะอัปเดตเอง
+5. ขึ้นเว็บด้วย Vercel: ดูหัวข้อ "ตั้งค่า CI/CD ครั้งแรก" ด้านล่าง
 
-### รอบการปรับเว็บ (CI/CD)
-ได้ฟีดแบ็กมา → แก้บน branch ใหม่ → เปิด Pull Request → GitHub Actions รันเทสต์และ build ให้อัตโนมัติ
-(ดูผลได้ที่แท็บ Actions หรือในหน้า PR ตาราง "Test results" จะบอกว่าเทสต์ไหนผ่าน) → ถ้าเขียวทั้งหมดค่อย merge → Vercel ขึ้นเว็บใหม่ให้
+### CI/CD ทำงานอย่างไร
+ทุก Pull Request และทุกครั้งที่ merge เข้า `main` GitHub Actions (`.github/workflows/ci.yml`) จะรันตามลำดับนี้
+1. **Lint and type check** (ESLint + TypeScript) และ **Tests** (ทุกเทสต์ + เทสต์โหมดเดโม ตาราง "Test results" ในหน้ารัน) รันพร้อมกัน
+2. **Build** สร้างเว็บและเดโม ทำต่อเมื่อขั้นที่ 1 ผ่านทั้งคู่
+3. **Deploy** ทำต่อเมื่อ build ผ่าน: PR → ขึ้นเว็บตัวอย่าง (environment `preview`), merge เข้า main → ขึ้นเว็บจริง (environment `production`)
+
+ถ้าขั้นไหนแดง ขั้นถัดไปจะไม่รัน จึงไม่มีโค้ดที่เทสต์ไม่ผ่านขึ้นเว็บ
+`vercel.json` ปิดการ deploy อัตโนมัติของ Vercel เองไว้ เว็บจะขึ้นผ่าน workflow นี้ทางเดียว
+Dependabot (`.github/dependabot.yml`) จะเปิด PR อัปเดตแพ็กเกจและ action ทุกสัปดาห์ และต้องผ่าน CI เหมือนกัน
+
+### ตั้งค่า CI/CD ครั้งแรก (ทำครั้งเดียว)
+1. สร้าง token: Vercel → รูปโปรไฟล์ → Account Settings → Tokens → Create Token (ตั้งชื่อเช่น `github-actions`, scope เลือกทีมของโปรเจกต์) → คัดลอกเก็บไว้
+2. หา ID 2 ตัว
+   - วิธีที่ 1: บนเครื่องรัน `npx vercel link` ในโฟลเดอร์โปรเจกต์ แล้วเปิด `.vercel/project.json` จะมี `orgId` และ `projectId` (โฟลเดอร์ `.vercel` ถูก ignore ไว้แล้ว ไม่ต้อง commit)
+   - วิธีที่ 2: Vercel → โปรเจกต์ `data-set-web` → Settings → General → **Project ID** และ Team Settings → General → **Team ID**
+3. ใส่ secret 3 ตัวใน GitHub: repo → Settings → Secrets and variables → Actions → New repository secret
+   - `VERCEL_TOKEN` = token จากข้อ 1
+   - `VERCEL_ORG_ID` = orgId / Team ID
+   - `VERCEL_PROJECT_ID` = projectId / Project ID
+4. เช็กว่าใน Vercel → โปรเจกต์ → Settings → Environment Variables มี `VITE_SUPABASE_URL` และ `VITE_SUPABASE_PUBLISHABLE_KEY` ทั้ง Preview และ Production
+   (ถ้าไม่มี workflow จะใช้ค่าสาธารณะจาก `.env.example` แทน)
+5. กัน merge โค้ดที่เทสต์ไม่ผ่าน: GitHub repo → Settings → Rules → Rulesets → New branch ruleset (หรือ Branches → Add branch protection rule)
+   - Target: branch `main`
+   - เปิด **Require a pull request before merging**
+   - เปิด **Require status checks to pass** แล้วเพิ่ม `Lint and type check`, `Tests`, `Build`
+   - ถ้าต้องการกดอนุมัติก่อนขึ้นเว็บจริง: Settings → Environments → `production` → Required reviewers ใส่ชื่อตัวเอง
+
+ก่อนใส่ secret ขั้น Deploy จะแดงพร้อมข้อความว่าขาด secret ตัวไหน ขั้นอื่นไม่กระทบ
+
+### รอบการปรับเว็บ
+ได้ฟีดแบ็กมา → แก้บน branch ใหม่ → เปิด Pull Request → รอ CI/CD เขียวทั้งหมดและลองเว็บตัวอย่าง → merge → เว็บจริงอัปเดตเอง
 ถ้ามีเทสต์ไหนไม่ผ่าน PR จะขึ้นกากบาทแดง ห้าม merge จนกว่าจะแก้
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.0.0)
+## Flow (app 2.1.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
 2. Four activities, each told as a small story: **แต่งบ้านหลังใหม่**, **ทริปสุดสัปดาห์**, **จัดมุมทำงาน**, **ปาร์ตี้ที่บ้าน**.
-   Each activity has 8 personality items (2 pages of 4) and 4 picks.
+   Each activity has 8 personality items (2 pages of 4) between its picks.
    - Personality: 32 items, 8 per dichotomy, each a 5-point scale between two opposite behaviours that fit the activity
      (`src/data/questions.ts`). Half the items put E/S/T/J on the left, half on the right. Not an official MBTI® test.
-   - Picks: 16 rounds with 6–8 options (`src/data/products.ts`). Everyday choices (wall colour, shoe styles, bags, desk light,
-     party food and lights) sit next to 6 speaker rounds and 2 mixed rounds where one speaker is among 5 other items.
-     Every round's option order is shuffled per person. One attention check (pick "ขวดน้ำ") is inside the trip activity.
+   - Picks (`src/data/products.ts`): there is no separate "pick a speaker" or "what music do you like" question.
+     A speaker is one more thing to place, like any other item:
+     - **Home:** wall colour, a decor piece (one of the options is a speaker), and "place one speaker in the living room"
+       (6 speakers covering the 4 styles), picked the same way as the wall colour.
+     - **Trip:** shoes, bag, the attention check (pick "ขวดน้ำ"), gear (one option is a portable speaker), then
+       "do you listen to music on this trip?". Only if the answer is not "no" comes "listen with what?":
+       over-ear headphones, earbuds, the phone's own speaker, and 3 portable speakers.
+     - **Desk:** desk light, desk item, "do you play music while working?", then (unless "no") headphones, earbuds,
+       laptop speakers and 3 desk speakers.
+     - **Party:** food, lights, then "you are in charge of the music": TV, phone and 4 party speakers.
+   - Every round's option order is shuffled per person, except the yes/sometimes/no music questions.
+   - A step whose earlier answer was "no music" is skipped, so no labels are made for speakers the person never saw.
    - Picks are **not** used to score the type, so the type and the speaker choices stay independent for training.
 3. Optional age range → one row saved to `public.mbti_dataset_responses` → result page (type + style picks + "your speaker").
+   The `speaker_*` columns describe the speaker placed in the home (or, if none, the first speaker picked).
 
 No name, email or phone is collected. `respondent_id` is a random id kept in the visitor's browser.
 
@@ -62,7 +97,7 @@ an admin export function and a public count function. It is separate from Verdic
 
 ## Data quality
 - Every round that shows speakers has a "none of these" button. Picking it labels every speaker in that round No (`basis = none_of_these`).
-- No speaker model is shown twice to the same person (38 different models out of 60 in catalog `spk-v3`: 10 each of portable,
+- No speaker model is shown twice to the same person (18 different models out of 60 in catalog `spk-v3`: 10 each of portable,
   smart, bookshelf, party, soundbar and desktop speakers, with price, size and colour variety).
 - One attention-check round (`trip_check`) asks the person to pick the water bottle; `attention_passed` records the result.
 - Time per round and per item page is kept (`ms`). Flags: `failed_attention`, `too_fast` (median pick under 1.5 s, 4+ picks
@@ -74,8 +109,8 @@ an admin export function and a public count function. It is separate from Verdic
 ## Like / Not Like labels (implicit)
 Nobody is asked "do you like this?". In every round that shows speakers (at least 2 per round), the speaker the person
 picks is labelled **Yes** and every other speaker shown in that round is **No**. Labels are saved per item in
-`speaker_labels` as `{round, kind, item, label, basis, ms}`. Each person gives 38 speaker labels, up to 6 Yes.
-Notes: in mixed rounds a person may pick a non-speaker item, which makes the speaker No (`basis = other_item`).
+`speaker_labels` as `{round, kind, item, label, basis, ms}`. Each person gives up to 18 speaker labels (fewer when a music step is skipped), up to 6 Yes.
+Notes: in mixed rounds (decor, trip gear and the music-device rounds) a person may pick a non-speaker item such as earbuds, which makes the speaker No (`basis = other_item`).
 In the TALLRec JSONL, the liked/not-liked history for a target speaker comes only from the person's **other** rounds,
 so the answer for the target can't be read from the other speakers shown next to it.
 
@@ -108,9 +143,12 @@ Questions: `src/data/questions.ts`. Products: `src/data/products.ts`. Type texts
 (including the JSONL leak check), quality flags and scoring (3000 random draws), the dashboard stats, and rows from the older version.
 `npm run test:demo` runs the demo-mode flow.
 
-`.github/workflows/ci.yml` runs on every pull request to `main` and every push to `main`: install (`npm ci`), type check,
-tests (each test listed), demo test, a **Test results** table on the run page, then both builds. A failing test fails the check.
-Deployment is done by Vercel's Git integration (see the Thai section above).
+`.github/workflows/ci.yml` (CI/CD) runs on every pull request to `main` and every push to `main`:
+`lint` (ESLint + `tsc -b`) and `test` (each test listed, demo test, a **Test results** table, JUnit artifact) in parallel →
+`build` (site + demo, uploaded as an artifact) → `deploy-preview` on pull requests / `deploy-production` on `main`,
+using the Vercel CLI (`vercel pull` → `vercel build` → `vercel deploy --prebuilt`) with the GitHub environments `preview` and `production`.
+Deploy needs the secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; `vercel.json` turns off Vercel's own Git deploys.
+Stale pull-request runs are cancelled; runs on `main` are never cancelled. Dependabot updates npm packages and actions weekly.
 
 ## Demo mode
 `npm run build:demo` builds into `dist-demo/` with `VITE_DEMO=1` (from `.env.demo`): no Supabase calls, answers stay in the

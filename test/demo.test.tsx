@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
-import { writeFileSync } from 'node:fs'
 import App from '../src/App'
 import { walkJourney } from './walk'
 
@@ -42,11 +41,11 @@ describe.runIf(import.meta.env.VITE_DEMO === '1')('demo mode: full participant f
     expect(row.mbti_type).toBe('INTJ')
     expect(row.quiz_answers).toHaveLength(32)
     expect(row.product_picks).toHaveLength(16)
-    expect(row.mixed_rounds).toBe(2)
-    expect(row.speaker_in_mixed).toBe(2)
+    expect(row.mixed_rounds).toBe(5)
+    expect(row.speaker_in_mixed).toBe(5)
     expect(row.age_range).toBe('23–29')
-    expect(row.speaker_labels).toHaveLength(38)
-    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(8)
+    expect(row.speaker_labels).toHaveLength(18)
+    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(6)
     expect(row.catalog_version).toBe('spk-v3'); expect(row.attention_passed).toBe(true); expect(Array.isArray(row.quality_flags)).toBe(true)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')

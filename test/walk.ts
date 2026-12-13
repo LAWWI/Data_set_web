@@ -40,7 +40,7 @@ export function makeRow(id: string) {
   const rounds = buildRounds()
   const picks = rounds.map((r, k) => {
     const spk = r.options.find(o => o.isSpeaker)
-    const picked = r.kind === 'check' ? r.expect! : r.id === 'home_spk_sound' ? 'none' : (spk ?? r.options[k % r.options.length]).id
+    const picked = r.kind === 'check' ? r.expect! : r.kind === 'ask' ? 'music_yes' : r.id === 'party_audio' ? 'none' : (spk ?? r.options[k % r.options.length]).id
     const o = r.options.find(x => x.id === picked)
     return { round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked,
       picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: 3000 + k * 200 }

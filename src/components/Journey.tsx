@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ACTIVITIES, AGE_RANGES, NONE_ID, SCREENS, type Option, type Round } from '../data/products'
+import { ACTIVITIES, AGE_RANGES, NONE_ID, SCREENS, screenShows, type Option, type Round } from '../data/products'
 import { ITEM_BY_ID, ITEMS } from '../data/questions'
 import { leanOf, type QuizAnswer } from '../lib/mbti'
 import { PickStep, type Pick } from './Products'
@@ -21,20 +21,26 @@ export function Journey({ rounds, onDone, saving, error }: {
   saving: boolean
   error: string | null
 }) {
-  const orders = useMemo(() => Object.fromEntries(rounds.map(r => [r.id, shuffle(r.options)])), [rounds])
+  const orders = useMemo(() => Object.fromEntries(rounds.map(r => [r.id, r.kind === 'ask' ? r.options : shuffle(r.options)])), [rounds])
   const [idx, setIdx] = useState(0)
   const [answers, setAnswers] = useState<Record<string, QuizAnswer>>({})
   const [picks, setPicks] = useState<Record<string, Pick>>({})
   const [age, setAge] = useState<string | null>(null)
-  const shownAt = useRef(performance.now())
+  const shownAt = useRef(0) // set when each screen shows (effect below)
   useEffect(() => { shownAt.current = performance.now(); window.scrollTo(0, 0) }, [idx])
 
   const total = SCREENS.length + 1
   const screen = SCREENS[idx]
-  const back = idx > 0 ? <button className="mt-6 min-h-11 text-sm text-ink/60 underline" onClick={() => setIdx(idx - 1)}>ย้อนกลับ</button> : null
+  const pickedBy = (ps: Record<string, Pick>) => Object.fromEntries(Object.values(ps).map(x => [x.round, x.picked]))
+  const shows = (i: number, ps = picks) => i >= SCREENS.length || screenShows(SCREENS[i], pickedBy(ps))
+  // next / previous screen that shows (a "listen with what?" step is skipped after "I don't listen")
+  const forward = (ps = picks) => { let i = idx + 1; while (!shows(i, ps)) i++; return i }
+  const backward = () => { let i = idx - 1; while (i > 0 && !shows(i)) i--; return Math.max(i, 0) }
+  const back = idx > 0 ? <button className="mt-6 min-h-11 text-sm text-ink/60 underline" onClick={() => setIdx(backward())}>ย้อนกลับ</button> : null
 
   if (!screen) {
-    const ordered = rounds.map(r => picks[r.id]).filter(Boolean)
+    const showing = new Set(SCREENS.filter((x, i) => x.type === 'pick' && shows(i)).map(x => (x as { round: string }).round))
+    const ordered = rounds.map(r => picks[r.id]).filter(p => p && showing.has(p.round))
     const quiz = ITEMS.map(i => answers[i.id]).filter(Boolean)
     return (
       <Shell step={total} total={total}>
@@ -48,7 +54,7 @@ export function Journey({ rounds, onDone, saving, error }: {
         </div>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Button onClick={() => onDone(quiz, ordered, age)} disabled={saving}>{saving ? 'กำลังบันทึก…' : 'ดูผลบุคลิกภาพของฉัน'}</Button>
-          <Button variant="ghost" onClick={() => setIdx(idx - 1)} disabled={saving}>ย้อนกลับ</Button>
+          <Button variant="ghost" onClick={() => setIdx(backward())} disabled={saving}>ย้อนกลับ</Button>
         </div>
         {error ? <p className="mt-4 rounded-xl bg-coral/10 p-3 text-coral" role="alert">{error}</p> : null}
       </Shell>
@@ -69,7 +75,7 @@ export function Journey({ rounds, onDone, saving, error }: {
           <p className="mt-2 text-lg text-white/90">{act.scene}</p>
           {actNo === 1 ? <p className="mt-3 text-white/90">ระหว่างทางจะมีข้อความสองฝั่งให้เลือกว่าคุณใกล้ฝั่งไหนมากกว่า ไม่มีถูกหรือผิด ตอบตามที่เป็นตัวคุณจริง ๆ</p> : null}
         </section>
-        <div className="mt-6 flex flex-wrap items-center gap-3"><Button onClick={() => setIdx(idx + 1)}>เริ่มกิจกรรม</Button></div>
+        <div className="mt-6 flex flex-wrap items-center gap-3"><Button onClick={() => setIdx(forward())}>เริ่มกิจกรรม</Button></div>
         {back}
       </Shell>
     )
@@ -84,7 +90,7 @@ export function Journey({ rounds, onDone, saving, error }: {
     const next = () => {
       const ms = Math.round(performance.now() - shownAt.current)
       setAnswers(a => ({ ...a, ...Object.fromEntries(screen.items.map(id => [id, { ...a[id], ms }])) }))
-      setIdx(idx + 1)
+      setIdx(forward())
     }
     return (
       <Shell step={idx + 1} total={total}>
@@ -123,11 +129,12 @@ export function Journey({ rounds, onDone, saving, error }: {
   const choose = (o: Option | null) => {
     const ms = Math.round(performance.now() - shownAt.current)
     const order = orders[round.id]
-    setPicks(p => ({ ...p, [round.id]: {
+    const next = { ...picks, [round.id]: {
       round: round.id, kind: round.kind, activity: round.activity, field: round.field ?? null, shown: order.map(x => x.id),
       picked: o ? o.id : NONE_ID, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms,
-    } }))
-    setIdx(idx + 1)
+    } }
+    setPicks(next)
+    setIdx(forward(next))
   }
   return (
     <Shell step={idx + 1} total={total}>
