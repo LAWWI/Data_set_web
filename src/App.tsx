@@ -43,9 +43,9 @@ export default function App() {
   const submit = async (answers: QuizAnswer[], p: Pick[], age: string | null, seen: Round[]) => {
     setSaving(true); setError(null)
     const { type, scores } = scoreQuiz(answers)
-    // speaker_* columns: the speaker the person placed by the TV, or else the first speaker they picked anywhere
-    // (null when they never picked one; the Like / Not Like labels still record every speaker they saw)
-    const own = p.find(x => x.round === 'home_tv' && x.picked_is_speaker) ?? p.find(x => x.picked_is_speaker)
+    // speaker_* columns: the speaker the person chose for their living room (speaker-only step), or else the first
+    // speaker they picked anywhere (null when they never picked one; the Like / Not Like labels still record every speaker they saw)
+    const own = p.find(x => x.round === 'home_speaker' && x.picked_is_speaker) ?? p.find(x => x.picked_is_speaker)
     const fav = own ? SPEAKER_BY_ID[own.picked] : undefined
     const mixed = p.filter(x => x.kind === 'mixed')
     const duration_sec = Math.round((performance.now() - startedAt.current) / 1000)
