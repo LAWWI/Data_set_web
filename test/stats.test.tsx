@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
-import { buildRounds, TOTAL_SPEAKERS } from '../src/data/products'
+import { buildRounds, TOTAL_SPEAKERS, SPEAKER_BRANDS } from '../src/data/products'
 import { buildLabels } from '../src/lib/labels'
 import { assessQuality } from '../src/lib/quality'
 import { computeStats, statsText } from '../src/lib/stats'
@@ -29,13 +29,14 @@ describe('dataset stats', () => {
     expect(s.clean.total).toBeLessThanOrEqual(304)
     expect(s.clean.yes + s.clean.no).toBe(s.clean.total)
     expect(s.speakers.reduce((a, x) => a + x.shown, 0)).toBe(10 * TOTAL_SPEAKERS)
-    // every label carries the brand on its card, so the brand table adds up to all labels
-    expect(s.brandedLabels).toBe(10 * TOTAL_SPEAKERS)
-    expect(s.brands.reduce((a, x) => a + x.shown, 0)).toBe(10 * TOTAL_SPEAKERS)
-    expect(s.brands.reduce((a, x) => a + x.liked, 0)).toBe(s.labels.yes)
-    // rows from before 2.4.0 have no brand and stay out of the brand table
-    const old = computeStats(rows.map(r => ({ ...r, speaker_labels: r.speaker_labels.map(l => ({ ...l, brand: undefined })) })))
-    expect(old.brands).toHaveLength(0)
+    // since 2.7.0 cards show no brand, so new rows stay out of the brand table
+    expect(s.brandedLabels).toBe(0)
+    expect(s.brands).toHaveLength(0)
+    // rows from 2.4.0–2.6.x carry the brand on each label and still fill the brand table
+    const branded = computeStats(rows.map(r => ({ ...r, speaker_labels: r.speaker_labels.map(l => ({ ...l, brand: SPEAKER_BRANDS[l.item][0] })) })))
+    expect(branded.brandedLabels).toBe(10 * TOTAL_SPEAKERS)
+    expect(branded.brands.reduce((a, x) => a + x.shown, 0)).toBe(10 * TOTAL_SPEAKERS)
+    expect(branded.brands.reduce((a, x) => a + x.liked, 0)).toBe(branded.labels.yes)
     expect(s.positions.reduce((a, p) => a + p.n, 0)).toBe(s.time.picks - s.none.none)
     expect(s.mbti.find(m => m.key === 'INTJ')!.n + s.mbti.find(m => m.key === 'ENFP')!.n).toBe(10)
     const t = statsText(s)

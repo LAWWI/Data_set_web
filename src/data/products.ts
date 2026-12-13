@@ -1,6 +1,7 @@
 import type { ActivityId } from './questions'
 
-// Generic products with no copied images. Speakers carry a real brand name (catalog spk-v4); other items have none.
+// Generic products with no copied images. Since 2.7.0 no card shows a brand. Speakers in 2.4.0–2.6.x showed a real brand
+// name drawn from SPEAKER_BRANDS (kept so those rows can still be read and analysed).
 // Speakers come from one catalog with full attributes, so every speaker shown can become
 // a Like (picked) / Not Like (shown, not picked) example for fine-tuning.
 
@@ -92,6 +93,7 @@ export const SPEAKERS: Speaker[] = [
  * from its list, so the same model is seen under two or three brands across people. That keeps brand from being
  * tied one-to-one to the other attributes, and the dataset can tell a liking for the brand apart from a liking
  * for the type, sound or price. The brand shown is saved with the pick and with every Like / Not Like label.
+ * Used in 2.4.0–2.6.x only: since 2.7.0 cards carry no brand and the brand column stays empty.
  */
 export const SPEAKER_BRANDS: Record<string, string[]> = {
   S01: ['Anker Soundcore', 'Tribit', 'Xiaomi'], S02: ['Google', 'Amazon', 'Xiaomi'], S03: ['Edifier', 'Yamaha', 'Audioengine'], S04: ['JBL', 'Sony', 'LG'],
@@ -421,7 +423,8 @@ export function buildRounds(): Round[] {
   for (let t = 0; !d && t < 500; t++) d = drawSpeakers()
   if (!d) throw new Error('could not draw speakers')
   // speakers in a scene record their type as picked_value, so the picks CSV shows which type won
-  const sp = (round: SceneRound) => d[round].map(s => speakerOption(s, 'speaker_type', drawBrand(s)))
+  // since 2.7.0 speaker cards show no brand (the person judges the speaker itself); rows from 2.4.0–2.6.x carry one
+  const sp = (round: SceneRound) => d[round].map(s => speakerOption(s, 'speaker_type'))
   const R = (id: string, activity: ActivityId, kind: Round['kind'], prompt: string, hint: string, options: Option[], field?: SpeakerField, more: Partial<Round> = {}): Round =>
     // every round's options are shuffled per person, so no option (e.g. a speaker in a scene) always sits in the same slot
     ({ id, activity, kind, prompt, hint, options: kind === 'ask' ? options : shuffle(options), field, noneLabel: kind === 'check' || kind === 'ask' ? undefined : NONE_LABEL, seed: Math.floor(Math.random() * 2 ** 31), ...more })

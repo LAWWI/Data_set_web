@@ -145,32 +145,28 @@ describe('brands', () => {
     expect(Object.keys(SPEAKER_BRANDS).sort()).toEqual(SPEAKERS.map(s => s.id).sort())
     expect([...BRANDS].sort()).toEqual(Object.keys(MAKES).sort())
   })
-  it('each card shows one brand from its list, other items show none, and every listed brand turns up across people', () => {
-    const seen = new Map<string, Set<string>>()
-    for (let n = 0; n < 1500; n++) for (const r of buildRounds()) for (const o of r.options) {
-      if (!o.isSpeaker) { expect(o.brand).toBeUndefined(); continue }
-      expect(SPEAKER_BRANDS[o.id]).toContain(o.brand)
-      if (!seen.has(o.id)) seen.set(o.id, new Set())
-      seen.get(o.id)!.add(o.brand!)
-    }
-    // brand is not tied one-to-one to a model: each model is seen under every brand on its list
-    for (const s of SPEAKERS) expect([...(seen.get(s.id) ?? [])].sort(), s.id).toEqual([...SPEAKER_BRANDS[s.id]].sort())
+  it('since 2.7.0 no card shows a brand', () => {
+    for (let n = 0; n < 300; n++) for (const r of buildRounds()) for (const o of r.options) expect(o.brand).toBeUndefined()
+    // the brand lists stay, so rows from 2.4.0–2.6.x (which showed one) can still be read
+    for (const s of SPEAKERS) expect(SPEAKER_BRANDS[s.id].length).toBeGreaterThanOrEqual(2)
   })
-  it('the brand on the card goes into the pick, every label, the labels CSV and the fine-tuning text', () => {
+  it('new rows leave the brand column empty; rows from 2.4.0–2.6.x keep their brand in the CSV and the fine-tuning text', () => {
     const row = makeRow('brand')
-    const cards = new Map<string, string>()
-    for (const l of row.speaker_labels) { expect(SPEAKER_BRANDS[l.item]).toContain(l.brand); cards.set(l.item, l.brand) }
-    for (const p of row.product_picks) {
-      if (p.picked_is_speaker) expect(p.brand).toBe(cards.get(p.picked))
-      else expect(p.brand).toBeUndefined()
-    }
+    expect(row.speaker_labels.every(l => l.brand === undefined)).toBe(true)
+    expect(row.product_picks.every(p => p.brand === undefined)).toBe(true)
     expect(LABEL_COLUMNS).toContain('brand')
-    const csv = labelRows([{ ...row, id: 'r1' }])
-    expect(csv.every(c => c.brand === cards.get(c.item_id))).toBe(true)
-    const lines = toJsonl([{ ...row, id: 'r1' }]).trim().split('\n').map(x => JSON.parse(x))
-    for (const j of lines) {
+    expect(labelRows([{ ...row, id: 'r1' }]).every(c => c.brand === '')).toBe(true)
+    for (const j of toJsonl([{ ...row, id: 'r1' }]).trim().split('\n').map(x => JSON.parse(x))) {
       const s = SPEAKER_BY_ID[j.meta.item_id]
-      expect(j.meta.brand).toBe(cards.get(s.id))
+      expect(j.meta.brand).toBeNull()
+      expect(j.input).toContain(`target speaker "${speakerText(s)}"`)
+    }
+    // an older row that showed brands
+    const old = { ...row, id: 'r0', speaker_labels: row.speaker_labels.map(l => ({ ...l, brand: SPEAKER_BRANDS[l.item][0] })) }
+    expect(labelRows([old]).every(c => c.brand === SPEAKER_BRANDS[c.item_id][0])).toBe(true)
+    for (const j of toJsonl([old]).trim().split('\n').map(x => JSON.parse(x))) {
+      const s = SPEAKER_BY_ID[j.meta.item_id]
+      expect(j.meta.brand).toBe(SPEAKER_BRANDS[s.id][0])
       expect(j.input).toContain(`target speaker "${speakerText(s, j.meta.brand)}"`)
     }
     expect(speakerText(SPEAKERS[0], 'JBL').startsWith('JBL portable speaker')).toBe(true)

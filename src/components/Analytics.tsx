@@ -144,7 +144,7 @@ export function Analytics({ rows }: { rows: Row[] }) {
         <button className="mt-2 min-h-11 text-sm underline" onClick={() => setAllSpk(!allSpk)}>{allSpk ? 'แสดงแค่ 10 อันดับแรก' : `แสดงทั้งหมด ${s.speakers.length} รุ่น`}</button>
       </Card>
 
-      <Card title="แบรนด์: ถูกแสดงกี่ครั้ง ถูกเลือกกี่ %" note={s.brands.length ? `จาก ${s.brandedLabels} ป้ายที่มีแบรนด์ (รุ่น 2.4.0 ขึ้นไป) · แบรนด์ของแต่ละรุ่นสุ่มจาก 2–4 แบรนด์ที่ขายลำโพงแบบนั้นจริง` : 'ยังไม่มีคำตอบที่มีแบรนด์ (เริ่มเก็บตั้งแต่รุ่น 2.4.0)'}>
+      <Card title="แบรนด์: ถูกแสดงกี่ครั้ง ถูกเลือกกี่ %" note={s.brands.length ? `จาก ${s.brandedLabels} ป้ายที่มีแบรนด์ (เฉพาะรุ่น 2.4.0–2.6.x ตั้งแต่ 2.7.0 การ์ดไม่มีแบรนด์แล้ว) · แบรนด์ของแต่ละรุ่นสุ่มจาก 2–4 แบรนด์ที่ขายลำโพงแบบนั้นจริง` : 'ไม่มีคำตอบที่มีแบรนด์ (แสดงแบรนด์เฉพาะรุ่น 2.4.0–2.6.x)'}>
         {s.brands.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

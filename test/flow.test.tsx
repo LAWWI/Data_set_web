@@ -75,12 +75,10 @@ describe('full participant flow', () => {
     expect(row.speaker_labels.filter((l: any) => l.basis === 'other_item')).toHaveLength(0)
     // linked steps: the workout gear followed "running"; a speaker picked early on swaps the music item in later
     expect(row.product_picks.find((p: any) => p.round === 'workout_gear').built_on).toBe('wo_run')
-    // the brand on each card is saved with the pick and with the labels
-    for (const p of row.product_picks.filter((x: any) => x.picked_is_speaker)) {
-      expect(p.brand).toBeTruthy()
-      expect(row.speaker_labels.find((l: any) => l.item === p.picked).brand).toBe(p.brand)
-    }
-    expect(row.speaker_labels.every((l: any) => typeof l.brand === 'string' && l.brand.length > 0)).toBe(true)
+    // since 2.7.0 no card shows a brand, so no pick or label carries one
+    expect(row.product_picks.every((p: any) => p.brand === undefined)).toBe(true)
+    expect(row.speaker_labels.every((l: any) => l.brand === undefined)).toBe(true)
+    expect(document.querySelectorAll('[data-brand]').length).toBe(0)
     // the speaker picked in the speaker-only home step is no music sign; the desk and kitchen speakers are the two signs
     expect(row.product_picks.find((p: any) => p.round === 'desk_finish').music).toBe(false)
     for (const id of ['trip_gear', 'beach_pack', 'game_setup', 'party_bring']) expect(row.product_picks.find((p: any) => p.round === id).music).toBe(true)
@@ -99,7 +97,7 @@ describe('full participant flow', () => {
     expect(tv.picked_is_speaker).toBe(true)
     expect(row.speaker_type).toBe(tv.picked_value)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
-    expect(row.app_version).toBe('2.6.1')
+    expect(row.app_version).toBe('2.7.0')
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     console.log('ROW', JSON.stringify(row).slice(0, 600))
     cleanup()

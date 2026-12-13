@@ -61,7 +61,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.6.0)
+## Flow (app 2.7.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
    About 8–10 minutes in all.
 2. Eight activities, each told as a small story: **แต่งบ้านหลังใหม่**, **จัดมุมทำงาน**, **ทำอาหารมื้อเย็น**,
@@ -141,7 +141,9 @@ an admin export function and a public count function. It is separate from Verdic
 - Every round that shows speakers has a "none of these" button. Picking it labels every speaker in that round No (`basis = none_of_these`).
 - No speaker model is shown twice to the same person (23 different models out of 60 in catalog `spk-v4`: 10 each of portable,
   smart, bookshelf, party, soundbar and desktop speakers, with price, size and colour variety).
-- **Brands (2.4.0, catalog `spk-v4`).** Every speaker card shows a real brand. Each model lists 2–4 brands that really sell that
+- **No brands since 2.7.0.** Speaker cards show no brand any more, so a pick reflects the speaker itself (type, look, sound, price),
+  not brand familiarity. The `brand` fields and columns are kept and stay empty for 2.7.0 rows, so older rows still read the same.
+- **Brands (2.4.0–2.6.x only, catalog `spk-v4`).** In those versions every speaker card showed a real brand. Each model lists 2–4 brands that really sell that
   kind of speaker at about that price and look (`SPEAKER_BRANDS` in `src/data/products.ts`); for each person one of them is drawn at
   random, never from an answer. So one model is seen under different brands across people, and brand is not tied one-to-one to
   type, sound or price: the data can separate liking a brand from liking the rest of the card. Other items carry no brand.
