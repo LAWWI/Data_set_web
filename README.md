@@ -187,7 +187,7 @@ was shown and liked, device and age. With no rows it shows an empty state. "Copy
 Questions: `src/data/questions.ts`. Products: `src/data/products.ts`. Type texts: `src/data/types.ts`.
 
 ## Tests and CI
-`npm test` runs every test (jsdom): the whole participant flow (consent → 4 activities → saved row), the admin page and its exports
+`npm test` runs every test (jsdom): the whole participant flow (consent → 8 activities → saved row), the admin page and its exports
 (including the JSONL leak check), quality flags and scoring (3000 random draws), the dashboard stats, and rows from the older version.
 `npm run test:demo` runs the demo-mode flow.
 

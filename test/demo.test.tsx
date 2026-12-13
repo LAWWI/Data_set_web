@@ -17,7 +17,7 @@ beforeAll(() => {
 
 // Runs only in demo mode: npm run test:demo
 describe.runIf(import.meta.env.VITE_DEMO === '1')('demo mode: full participant flow', () => {
-  it('consent → 4 activities → age → saved in this browser → result', async () => {
+  it('consent → 8 activities → age → saved in this browser → result', async () => {
     render(<App />)
     const start = screen.getByRole('button', { name: 'เริ่มทำแบบทดสอบ' }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
