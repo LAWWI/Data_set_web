@@ -14,7 +14,11 @@ export function walkJourney(aim: string, pickFor: (round: string, options: HTMLE
       for (const f of items) {
         const it = ITEM_BY_ID[f.dataset.item!]
         const v = aim.includes(it.left.pole) ? 1 : 5
+        // every circle says what it means, and the choice is spelled out after a tap
+        const labels = [...f.querySelectorAll('[data-value]')].map(b => b.getAttribute('aria-label'))
+        if (labels.join('|') !== 'ใช่ฝั่ง A มาก|ค่อนไปทาง A|พอ ๆ กัน|ค่อนไปทาง B|ใช่ฝั่ง B มาก') throw new Error(`scale labels: ${labels.join('|')}`)
         fireEvent.click(f.querySelector(`[data-value="${v}"]`)!)
+        if (!f.textContent!.includes(`คุณเลือก: ${v === 1 ? 'ใช่ฝั่ง A มาก' : 'ใช่ฝั่ง B มาก'}`)) throw new Error('choice not shown')
       }
       fireEvent.click(screen.getByRole('button', { name: 'ต่อไป' }))
       continue
