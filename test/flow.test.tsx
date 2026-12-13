@@ -19,7 +19,7 @@ beforeAll(() => {
 })
 
 describe('full participant flow', () => {
-  it('consent → 8 activities (48 items, 21 picks, linked steps, no direct music question) → age → saved → result', async () => {
+  it('consent → 8 activities (48 items, 24 picks, home split by accessory kind, linked steps, no direct music question) → age → saved → result', async () => {
     render(<App />)
     const start = screen.getByRole('button', { name: 'เริ่มทำแบบทดสอบ' }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
@@ -36,7 +36,10 @@ describe('full participant flow', () => {
       const spk = opts.filter(o => /^S\d+$/.test(o.dataset.option!))
       if (round === 'trip_check') { expect(none).toBeUndefined(); return opts.find(o => o.dataset.option === 'chk_bottle')! }
       expect(none).toBeTruthy()
-      if (round in SCENE_SPEAKERS) {
+      if (round === 'home_speaker') {
+        expect(spk).toHaveLength(SCENE_SPEAKERS.home_speaker)
+        expect(opts).toHaveLength(spk.length)
+      } else if (round in SCENE_SPEAKERS) {
         expect(spk).toHaveLength(SCENE_SPEAKERS[round as SceneRound])
         expect(opts.length - spk.length).toBeGreaterThanOrEqual(4)
       } else expect(spk).toHaveLength(0)
@@ -61,13 +64,13 @@ describe('full participant flow', () => {
     expect(row.quiz_answers).toHaveLength(48)
     expect(new Set(row.quiz_answers.map((a: any) => a.activity)).size).toBe(8)
     expect(row.axis_scores).toEqual({ E: 0, I: 100, S: 0, N: 100, T: 100, F: 0, J: 100, P: 0 })
-    expect(row.product_picks).toHaveLength(21)
+    expect(row.product_picks).toHaveLength(24)
     expect(row.product_picks.some((p: any) => /music|audio/.test(p.round))).toBe(false)
-    expect(row.mixed_rounds).toBe(8)
-    expect(row.speaker_in_mixed).toBe(7)
+    expect(row.mixed_rounds).toBe(6)
+    expect(row.speaker_in_mixed).toBe(5)
     expect(row.age_range).toBe('23–29')
     expect(row.speaker_labels).toHaveLength(TOTAL_SPEAKERS)
-    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(7)
+    expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(6)
     expect(row.speaker_labels.filter((l: any) => l.basis === 'none_of_these')).toHaveLength(SCENE_SPEAKERS.party_bring)
     expect(row.speaker_labels.filter((l: any) => l.basis === 'other_item')).toHaveLength(0)
     // linked steps: the workout gear followed "running"; a speaker picked early on swaps the music item in later
@@ -78,7 +81,9 @@ describe('full participant flow', () => {
       expect(row.speaker_labels.find((l: any) => l.item === p.picked).brand).toBe(p.brand)
     }
     expect(row.speaker_labels.every((l: any) => typeof l.brand === 'string' && l.brand.length > 0)).toBe(true)
-    for (const id of ['desk_finish', 'trip_gear', 'beach_pack', 'game_setup', 'party_bring']) expect(row.product_picks.find((p: any) => p.round === id).music).toBe(true)
+    // the speaker picked in the speaker-only home step is no music sign; the desk and kitchen speakers are the two signs
+    expect(row.product_picks.find((p: any) => p.round === 'desk_finish').music).toBe(false)
+    for (const id of ['trip_gear', 'beach_pack', 'game_setup', 'party_bring']) expect(row.product_picks.find((p: any) => p.round === id).music).toBe(true)
     expect(row.product_picks.find((p: any) => p.round === 'party_bring').shown).toContain('pb_mic')
     expect(row.speaker_labels.filter((l: any) => l.round === 'party_bring').every((l: any) => l.music === true)).toBe(true)
     expect(new Set(row.speaker_labels.map((l: any) => l.item)).size).toBe(TOTAL_SPEAKERS)
@@ -88,12 +93,13 @@ describe('full participant flow', () => {
     expect(row.quality_flags).toEqual([])
     expect(row.quality_ok).toBe(true)
     expect(row.median_pick_ms).toBeGreaterThanOrEqual(1500)
-    // speaker_* columns describe the speaker placed by the TV; the pick itself records that speaker's type
-    const tv = row.product_picks.find((p: any) => p.round === 'home_tv')
+    // speaker_* columns describe the speaker chosen for the living room; the pick itself records that speaker's type
+    const tv = row.product_picks.find((p: any) => p.round === 'home_speaker')
+    expect(tv.kind).toBe('speaker')
     expect(tv.picked_is_speaker).toBe(true)
     expect(row.speaker_type).toBe(tv.picked_value)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
-    expect(row.app_version).toBe('2.4.0')
+    expect(row.app_version).toBe('2.5.0')
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     console.log('ROW', JSON.stringify(row).slice(0, 600))
     cleanup()

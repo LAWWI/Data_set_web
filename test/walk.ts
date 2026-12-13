@@ -66,6 +66,6 @@ export function makeRow(id: string) {
   })
   const { type, scores } = scoreQuiz(answers)
   return { id, created_at: new Date().toISOString(), mbti_type: type, axis_scores: scores, quiz_answers: answers, product_picks: picks,
-    speaker_labels: buildLabels(rounds, picks), catalog_version: CATALOG_VERSION, speaker_in_mixed: 7, mixed_rounds: 8,
+    speaker_labels: buildLabels(rounds, picks), catalog_version: CATALOG_VERSION, speaker_in_mixed: 5, mixed_rounds: 6,
     device: 'mobile', age_range: '23–29', duration_sec: 420, ...assessQuality(rounds, picks, 420, answers) }
 }

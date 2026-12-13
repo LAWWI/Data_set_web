@@ -61,7 +61,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.4.0)
+## Flow (app 2.5.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
    About 8–10 minutes in all.
 2. Eight activities, each told as a small story: **แต่งบ้านหลังใหม่**, **จัดมุมทำงาน**, **ทำอาหารมื้อเย็น**,
@@ -70,13 +70,15 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
      that fit the activity (`src/data/questions.ts`). Every activity covers all four dichotomies (8 items in home,
      desk, trip and party; 4 in kitchen, workout, beach and game). Half the items put E/S/T/J on the left, half on
      the right. Not an official MBTI® test.
-   - Picks (`src/data/products.ts`): nothing asks about music or speakers. Seven activities have a scene where the
-     person picks one thing to bring or place, and speakers are only some of the things on offer:
+   - Picks (`src/data/products.ts`): nothing asks about music. **แต่งบ้านหลังใหม่** (2.5.0) is split into one step per
+     kind of accessory, and each step shows only that kind: wall colour (`home_wall`), lamp (`home_light`), plant
+     (`home_plant`), wall decor (`home_art`, the guitar for the wall is here), **speaker** (`home_speaker`, kind
+     `speaker`: 4 speakers only, pick one or "none") and scent (`home_scent`). The other six activities with speakers
+     keep a mixed scene where the person picks one thing to bring or place, and speakers are only some of the things on offer:
 
      | Scene step | Other things on screen | Speakers |
      |---|---|---|
-     | `home_decor` | plant, floor lamp, guitar for the wall, wall art, candle | 1 |
-     | `home_tv` (beside the TV) | dried flowers, display shelf, game console, aroma diffuser | 3 |
+     | `home_speaker` (speakers only) | none | 4 |
      | `desk_finish` | wireless charger, desk pad, monitor stand, note board (or noise-cancelling headphones *) | 3 |
      | `kitchen_gadget` | air fryer, coffee maker, knife set + one tool for the menu picked † | 2 |
      | `trip_gear` (by the campfire) | lantern, e-reader, film camera, hammock, card game (or guitar *) | 2 |
@@ -96,7 +98,8 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
      **Linked steps (†)**: the step builds on an earlier pick and says so ("ต่อจากที่คุณเลือก …"): kitchen tool ←
      menu, workout gear ← workout, beach item ← beach, gaming corner ← game genre, party item ← party lights.
-     **Music items (\*)**: once earlier picks show an interest in music (at least two of: any speaker, the guitar,
+     **Music items (\*)**: once earlier picks show an interest in music (at least two of: a speaker picked over other things (the
+     speaker-only home step does not count, since everyone chooses one there), the guitar,
      headphones, earbuds…; one stray click is not enough), one ordinary item in the later scene is swapped for a music item. The speakers and the number of
      options stay the same. The **speakers are drawn at random up front and never depend on any answer**, so who sees
      which speaker is not steered by what they picked; only the things around the speakers change.
@@ -155,7 +158,7 @@ an admin export function and a public count function. It is separate from Verdic
 ## Like / Not Like labels (implicit)
 Nobody is asked "do you like this?" or anything about music. In every scene that shows speakers, the speaker the person
 picks is labelled **Yes** and every other speaker shown in that scene is **No**. Labels are saved per item in
-`speaker_labels` as `{round, kind, item, label, basis, ms, music?, brand?}`. Each person gives 21 speaker labels, up to 8 Yes (one per scene).
+`speaker_labels` as `{round, kind, item, label, basis, ms, music?, brand?}`. Each person gives 21 speaker labels, up to 7 Yes (one per step with speakers).
 In a scene a person may pick a non-speaker thing such as the guitar or the headset, which makes the speakers there No (`basis = other_item`).
 Music lovers see a music item beside the speakers in five scenes, so their `other_item` share can be higher: compare
 or split by `music_variant` when training, and the clean JSONL drops `other_item` labels anyway.

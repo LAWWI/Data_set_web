@@ -185,8 +185,12 @@ export const MUSIC_CUES = new Set([
 ])
 /** Two signs are needed, so one stray click on a speaker doesn't count as an interest in music. */
 export const MUSIC_MIN_CUES = 2
-export const musicCues = (before: { picked: string; picked_is_speaker: boolean }[]) =>
-  before.filter(p => p.picked_is_speaker || MUSIC_CUES.has(p.picked)).length
+/**
+ * A speaker picked where only speakers are shown (kind 'speaker', the home speaker step) is not a sign of an interest
+ * in music: everyone is asked to choose one there. Only a speaker that won against other things counts.
+ */
+export const musicCues = (before: { picked: string; picked_is_speaker: boolean; kind?: string }[]) =>
+  before.filter(p => (p.picked_is_speaker && p.kind !== 'speaker') || MUSIC_CUES.has(p.picked)).length
 
 export const NONE_ID = 'none'
 
@@ -222,7 +226,8 @@ const shuffle = <T,>(a: T[]): T[] => {
 /**
  * Where each speaker makes sense. Checked by hand against its name, type and size, so a kitchen speaker
  * only shows in the kitchen, a computer speaker only on a desk or a gaming corner, and a big party speaker
- * never on a desk. No step asks about music or speakers directly: a speaker is one more thing you could bring or place.
+ * never on a desk. In the mixed steps a speaker is one more thing you could bring or place. The home activity is the one
+ * place with a speaker-only step (one step per kind of accessory); no step asks about music.
  * The workout step shows no speaker at all (people don't carry one to work out); its audio item is earbuds.
  */
 export type Scene = 'decor' | 'tv' | 'desk' | 'kitchen' | 'trip' | 'beach' | 'game' | 'party'
@@ -241,23 +246,29 @@ export const SPEAKER_SCENES: Record<string, Scene[]> = {
   S56: ['desk', 'kitchen'], S57: ['decor', 'desk'], S58: ['desk', 'game'], S59: ['game'], S60: ['kitchen'],
 }
 
-/** How many speakers sit among the other things in each step (the rest of the step is non-audio items). */
+/**
+ * How many speakers each step shows. In the mixed steps the rest of the step is non-audio items. The home speaker step
+ * (kind 'speaker') shows speakers only: the home activity is split into one step per kind of accessory (lamp, plant,
+ * wall decor, speaker, scent), so the person picks a speaker from speakers there.
+ */
 export const SCENE_SPEAKERS = {
-  home_decor: 1, home_tv: 3, desk_finish: 3, kitchen_gadget: 2, trip_gear: 2,
+  home_speaker: 4, desk_finish: 3, kitchen_gadget: 2, trip_gear: 2,
   beach_pack: 3, game_setup: 3, party_bring: 4,
 } as const
 export type SceneRound = keyof typeof SCENE_SPEAKERS
 /** Different speaker models one person sees in the whole test. */
 export const TOTAL_SPEAKERS = Object.values(SCENE_SPEAKERS).reduce((x, y) => x + y, 0)
 /** Which scene each step draws its speakers for (exported for the tests). */
-export const SCENE_POOL: Record<SceneRound, Scene> = {
-  home_decor: 'decor', home_tv: 'tv', desk_finish: 'desk', kitchen_gadget: 'kitchen', trip_gear: 'trip',
-  beach_pack: 'beach', game_setup: 'game', party_bring: 'party',
+export const SCENE_POOL: Record<SceneRound, Scene[]> = {
+  home_speaker: ['decor', 'tv'], desk_finish: ['desk'], kitchen_gadget: ['kitchen'], trip_gear: ['trip'],
+  beach_pack: ['beach'], game_setup: ['game'], party_bring: ['party'],
 }
 export const fitsScene = (scene: Scene, s: Speaker) => (SPEAKER_SCENES[s.id] ?? []).includes(scene)
+/** True when the speaker suits one of the scenes this step draws from. */
+export const fitsRound = (round: SceneRound, s: Speaker) => SCENE_POOL[round].some(sc => fitsScene(sc, s))
 
 // Most constrained scenes are filled first.
-const DRAW_ORDER: SceneRound[] = ['beach_pack', 'trip_gear', 'kitchen_gadget', 'party_bring', 'game_setup', 'home_tv', 'desk_finish', 'home_decor']
+const DRAW_ORDER: SceneRound[] = ['beach_pack', 'trip_gear', 'kitchen_gadget', 'party_bring', 'game_setup', 'home_speaker', 'desk_finish']
 
 /**
  * Speakers for one person with no model shown twice (21 different models out of 60).
@@ -271,7 +282,7 @@ function drawSpeakers(): Record<SceneRound, Speaker[]> | null {
   const out = {} as Record<SceneRound, Speaker[]>
   for (const round of DRAW_ORDER) {
     const n = SCENE_SPEAKERS[round]
-    const pool = shuffle(SPEAKERS.filter(x => fitsScene(SCENE_POOL[round], x) && !used.has(x.id)))
+    const pool = shuffle(SPEAKERS.filter(x => fitsRound(round, x) && !used.has(x.id)))
     const pick: Speaker[] = []
     for (const x of pool) if (pick.length < n && !pick.some(y => y.type === x.type)) pick.push(x)
     for (const x of pool) if (pick.length < n && !pick.includes(x)) pick.push(x)
@@ -323,9 +334,12 @@ export const SCREENS: Screen[] = [
   { type: 'intro', activity: 'home' },
   { type: 'pick', activity: 'home', round: 'home_wall' },
   { type: 'items', activity: 'home', items: ['h1', 'h3', 'h5', 'h7'] },
-  { type: 'pick', activity: 'home', round: 'home_decor' },
+  { type: 'pick', activity: 'home', round: 'home_light' },
+  { type: 'pick', activity: 'home', round: 'home_plant' },
   { type: 'items', activity: 'home', items: ['h2', 'h4', 'h6', 'h8'] },
-  { type: 'pick', activity: 'home', round: 'home_tv' },
+  { type: 'pick', activity: 'home', round: 'home_art' },
+  { type: 'pick', activity: 'home', round: 'home_speaker' },
+  { type: 'pick', activity: 'home', round: 'home_scent' },
   { type: 'intro', activity: 'desk' },
   { type: 'pick', activity: 'desk', round: 'desk_light' },
   { type: 'items', activity: 'desk', items: ['d1', 'd3', 'd5', 'd7'] },
@@ -374,7 +388,7 @@ export function screenShows(s: Screen, picked: Record<string, string | undefined
  * The step as this person sees it, given their earlier picks (in the order they were made).
  * Only non-speaker items change; the speakers drawn for the step are the same whatever the person answered.
  */
-export function resolveRound(r: Round, before: { round: string; picked: string; picked_is_speaker: boolean }[], all: Round[]): Round {
+export function resolveRound(r: Round, before: { round: string; picked: string; picked_is_speaker: boolean; kind?: string }[], all: Round[]): Round {
   let options = r.options
   let builtOn: string | null = null, builtOnName: string | null = null
   if (r.link) {
@@ -411,13 +425,24 @@ export function buildRounds(): Round[] {
     R('home_wall', 'home', 'taste', 'เลือกสีผนังห้องนั่งเล่น', 'สีไหนที่อยู่แล้วสบายใจที่สุด', [
       C('wall_white', 'ขาวนวล', '#f3ecdc'), C('wall_grey', 'เทาหมอก', '#a9b0b7'), C('wall_beige', 'เบจไม้', '#d8b98f'), C('wall_sage', 'เขียวเซจ', '#9cb39a'),
       C('wall_sky', 'ฟ้าพาสเทล', '#a9cfe8'), C('wall_navy', 'กรมท่า', '#2c3e70'), C('wall_terracotta', 'ส้มอิฐ', '#c4683f'), C('wall_peach', 'ชมพูพีช', '#f2b8a2')]),
-    S('home_decor', 'home', 'ของแต่งห้องชิ้นต่อไปที่อยากได้', 'เลือกได้ชิ้นเดียว', [
-      N('decor_plant', 'ต้นไม้ใบใหญ่', 'มุมห้องดูมีชีวิต', 'plant', '#4f7a3a'), N('decor_floorlamp', 'โคมไฟตั้งพื้น', 'แสงอุ่นตอนกลางคืน', 'lamp', '#ffc845'),
-      N('decor_guitar', 'กีตาร์โปร่งแขวนผนัง', 'แต่งผนังได้ หยิบมาเล่นได้', 'guitar', '#c46b8a'), N('decor_art', 'ภาพติดผนัง', 'งานศิลปะชิ้นโปรด', 'frame', '#6a4c93'),
-      N('decor_candle', 'เทียนหอม', 'กลิ่นผ่อนคลาย', 'candle', '#f08a24')]),
-    S('home_tv', 'home', 'จัดมุมทีวีให้เสร็จ เลือกของมาวางข้างทีวี 1 ชิ้น', 'ชิ้นที่อยากให้อยู่ตรงนี้ทุกวัน', [
-      N('tv_vase', 'แจกันดอกไม้แห้ง', 'มุมทีวีดูนุ่มนวลขึ้น', 'vase', '#d8b98f'), N('tv_shelf', 'ชั้นโชว์ของสะสม', 'ตั้งของที่ชอบให้เห็น', 'shelf', '#8a5a2b'),
-      N('tv_console', 'เครื่องเล่นเกมคอนโซล', 'เล่นบนจอใหญ่', 'gamepad', '#3f7cac'), N('tv_diffuser', 'เครื่องพ่นอโรมา', 'ห้องหอมทั้งวัน', 'diffuser', '#9cb39a')]),
+    // one step per kind of accessory: each step shows only that kind of thing
+    R('home_light', 'home', 'taste', 'เลือกโคมไฟให้มุมนั่งเล่น', 'เลือกได้ชิ้นเดียว', [
+      N('lamp_floor', 'โคมไฟตั้งพื้นทรงสูง', 'แสงอุ่นทั่วมุมห้อง', 'lamp', '#ffc845'), N('lamp_table', 'โคมไฟตั้งโต๊ะเซรามิก', 'วางข้างโซฟาพอดี', 'lamp', '#d8b98f'),
+      N('lamp_pendant', 'โคมไฟห้อยเพดานงานสาน', 'อบอุ่นแบบธรรมชาติ', 'lantern', '#8a5a2b'), N('lamp_strip', 'ไฟเส้น LED หลังทีวี', 'เปลี่ยนสีได้ตามอารมณ์', 'bulb', '#e0337a'),
+      N('lamp_salt', 'โคมไฟหินเกลือ', 'แสงส้มนวล ๆ', 'lamp', '#f08a24'), N('lamp_smart', 'หลอดไฟอัจฉริยะ สั่งผ่านมือถือ', 'ตั้งเวลาเปิดปิดได้', 'bulb', '#3f7cac')]),
+    R('home_plant', 'home', 'taste', 'เลือกต้นไม้หรือของสีเขียวมาวางในห้อง', 'เลือกได้อย่างเดียว', [
+      N('plant_monstera', 'มอนสเตอร่าใบใหญ่', 'มุมห้องดูมีชีวิต', 'plant', '#4f7a3a'), N('plant_fig', 'ไทรใบสักในกระถางดินเผา', 'สูงโปร่ง ดูโล่ง', 'plant', '#2f6b3a'),
+      N('plant_cactus', 'แคคตัสหลายกระถาง', 'ดูแลง่าย ไม่ต้องรดน้ำบ่อย', 'plant', '#9cb39a'), N('plant_hanging', 'พลูด่างแขวนริมหน้าต่าง', 'ใบห้อยลงมาสวย ๆ', 'plant', '#4f8a7a'),
+      N('plant_bonsai', 'บอนไซ', 'ค่อย ๆ ตัดแต่งเป็นงานอดิเรก', 'plant', '#5b4636'), N('plant_dried', 'แจกันดอกไม้แห้ง', 'ไม่ต้องดูแลเลย', 'vase', '#d8b98f')]),
+    R('home_art', 'home', 'taste', 'เลือกของแต่งผนังห้องนั่งเล่น', 'เลือกได้ชิ้นเดียว', [
+      N('art_poster', 'โปสเตอร์หนังเรื่องโปรดใส่กรอบ', 'บอกว่าเราชอบอะไร', 'frame', '#d9443c'), N('art_canvas', 'ภาพวาดสีน้ำมัน', 'งานศิลปะชิ้นโปรด', 'frame', '#6a4c93'),
+      N('art_mirror', 'กระจกบานใหญ่ทรงโค้ง', 'ห้องดูกว้างขึ้น', 'window', '#a9cfe8'), N('art_shelf', 'ชั้นลอยโชว์ของสะสม', 'ตั้งของที่ชอบให้เห็น', 'shelf', '#8a5a2b'),
+      N('decor_guitar', 'กีตาร์โปร่งแขวนผนัง', 'แต่งผนังได้ หยิบมาเล่นได้', 'guitar', '#c46b8a'), N('art_photos', 'รูปถ่ายกับคนที่รัก', 'เรียงเป็นแกลเลอรีเล็ก ๆ', 'frame', '#f2a516')]),
+    R('home_speaker', 'home', 'speaker', 'เลือกลำโพงสำหรับห้องนั่งเล่น', 'เลือกได้ตัวเดียว', sp('home_speaker'), 'speaker_type'),
+    R('home_scent', 'home', 'taste', 'อยากให้ห้องมีกลิ่นแบบไหน', 'เลือกได้อย่างเดียว', [
+      N('scent_candle', 'เทียนหอม', 'จุดตอนเย็นให้ผ่อนคลาย', 'candle', '#f08a24'), N('scent_diffuser', 'เครื่องพ่นอโรมา', 'ห้องหอมทั้งวัน', 'diffuser', '#9cb39a'),
+      N('scent_reed', 'ก้านไม้หอมในขวดแก้ว', 'หอมเบา ๆ ไม่ต้องเสียบปลั๊ก', 'vase', '#d8b98f'), N('scent_incense', 'กำยาน', 'กลิ่นหอมแบบดั้งเดิม', 'candle', '#8a5a2b'),
+      N('scent_flowers', 'ดอกไม้สดในแจกัน', 'หอมตามธรรมชาติ', 'vase', '#e0337a'), N('scent_fresh', 'เปิดหน้าต่างให้ลมเข้า', 'ไม่ชอบกลิ่นปรุงแต่ง', 'window', '#a9cfe8')]),
     // ── มุมทำงาน
     R('desk_light', 'desk', 'taste', 'แสงไฟแบบไหนที่ทำงานได้ดีที่สุด', 'นึกถึงมุมที่นั่งนาน ๆ', [
       N('light_daylight', 'ไฟขาวสว่าง', 'ชัด ตื่นตัว', 'bulb', '#e8eef5'), N('light_warm', 'ไฟส้มอุ่น', 'สบายตา ผ่อนคลาย', 'bulb', '#ffb347'),
