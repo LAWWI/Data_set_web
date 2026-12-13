@@ -126,14 +126,6 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v4
-      - name: Check deploy secrets
-        run: |
-          missing=""
-          for s in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do [ -z "${!s}" ] && missing="$missing $s"; done
-          if [ -n "$missing" ]; then
-            echo "::error title=Missing secrets::Add these repository secrets to deploy:$missing (README → CI/CD setup)"
-            exit 1
-          fi
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -141,18 +133,10 @@ jobs:
           cache: npm
       - name: Install Vercel CLI
         run: npm install --global vercel@${{ env.VERCEL_CLI_VERSION }}
-      - name: Pull Vercel settings (preview)
-        run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
-      - name: Use public Supabase settings as fallback
-        run: cp .env.example .env.local
-      - name: Build for Vercel
-        run: vercel build --token="$VERCEL_TOKEN"
+      # checks the secrets (prints yes/no only), then vercel pull → build → deploy --prebuilt
       - name: Deploy to Vercel (preview)
         id: deploy
-        run: |
-          url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "### Preview deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/vercel-deploy.sh preview
 
   deploy-production:
     name: Deploy production (Vercel)
@@ -174,14 +158,6 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v4
-      - name: Check deploy secrets
-        run: |
-          missing=""
-          for s in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do [ -z "${!s}" ] && missing="$missing $s"; done
-          if [ -n "$missing" ]; then
-            echo "::error title=Missing secrets::Add these repository secrets to deploy:$missing (README → CI/CD setup)"
-            exit 1
-          fi
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -189,15 +165,7 @@ jobs:
           cache: npm
       - name: Install Vercel CLI
         run: npm install --global vercel@${{ env.VERCEL_CLI_VERSION }}
-      - name: Pull Vercel settings (production)
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - name: Use public Supabase settings as fallback
-        run: cp .env.example .env.local
-      - name: Build for Vercel
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+      # checks the secrets (prints yes/no only), then vercel pull → build → deploy --prebuilt
       - name: Deploy to Vercel (production)
         id: deploy
-        run: |
-          url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "### Production deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/vercel-deploy.sh production
