@@ -99,7 +99,7 @@ describe('full participant flow', () => {
     expect(tv.picked_is_speaker).toBe(true)
     expect(row.speaker_type).toBe(tv.picked_value)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
-    expect(row.app_version).toBe('2.5.0')
+    expect(row.app_version).toBe('2.6.0')
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     console.log('ROW', JSON.stringify(row).slice(0, 600))
     cleanup()
