@@ -249,10 +249,12 @@ export const SPEAKER_SCENES: Record<string, Scene[]> = {
 /**
  * How many speakers each step shows. In the mixed steps the rest of the step is non-audio items. The home speaker step
  * (kind 'speaker') shows speakers only: the home activity is split into one step per kind of accessory (lamp, plant,
- * wall decor, speaker, scent), so the person picks a speaker from speakers there.
+ * wall decor, speaker, scent), so the person picks a speaker from speakers there. Since 2.6.0 that step shows all six
+ * speaker types, one model of each, so the pick is a choice across every type (a full choice set) and not a choice
+ * among whichever four types happened to be drawn.
  */
 export const SCENE_SPEAKERS = {
-  home_speaker: 4, desk_finish: 3, kitchen_gadget: 2, trip_gear: 2,
+  home_speaker: 6, desk_finish: 3, kitchen_gadget: 2, trip_gear: 2,
   beach_pack: 3, game_setup: 3, party_bring: 4,
 } as const
 export type SceneRound = keyof typeof SCENE_SPEAKERS
@@ -267,11 +269,14 @@ export const fitsScene = (scene: Scene, s: Speaker) => (SPEAKER_SCENES[s.id] ?? 
 /** True when the speaker suits one of the scenes this step draws from. */
 export const fitsRound = (round: SceneRound, s: Speaker) => SCENE_POOL[round].some(sc => fitsScene(sc, s))
 
-// Most constrained scenes are filled first.
-const DRAW_ORDER: SceneRound[] = ['beach_pack', 'trip_gear', 'kitchen_gadget', 'party_bring', 'game_setup', 'home_speaker', 'desk_finish']
+/** The steps that show one speaker of every type (all six). */
+export const ALL_TYPES_ROUNDS: readonly SceneRound[] = ['home_speaker']
+// Most constrained scenes are filled first: the home speaker step needs one living-room model of every type,
+// and portable, party and desktop speakers have only two such models each, so it goes before the others.
+const DRAW_ORDER: SceneRound[] = ['home_speaker', 'beach_pack', 'trip_gear', 'kitchen_gadget', 'party_bring', 'game_setup', 'desk_finish']
 
 /**
- * Speakers for one person with no model shown twice (21 different models out of 60).
+ * Speakers for one person with no model shown twice (23 different models out of 60).
  * The draw is random and does not depend on any answer, so which speakers a person sees is never
  * steered by what they picked earlier (the answers only change the non-speaker items around them).
  * Inside a step, speakers of different types are preferred, so a pick says which type the person goes for.
@@ -288,6 +293,8 @@ function drawSpeakers(): Record<SceneRound, Speaker[]> | null {
     for (const x of pool) if (pick.length < n && !pick.includes(x)) pick.push(x)
     // a scene with one type only says nothing about type: draw again
     if (pick.length < n || (n > 1 && new Set(pick.map(x => x.type)).size < 2)) return null
+    // a step that shows every type must have each type exactly once
+    if (ALL_TYPES_ROUNDS.includes(round) && new Set(pick.map(x => x.type)).size !== n) return null
     pick.forEach(x => used.add(x.id))
     out[round] = pick
   }
@@ -429,20 +436,24 @@ export function buildRounds(): Round[] {
     R('home_light', 'home', 'taste', 'เลือกโคมไฟให้มุมนั่งเล่น', 'เลือกได้ชิ้นเดียว', [
       N('lamp_floor', 'โคมไฟตั้งพื้นทรงสูง', 'แสงอุ่นทั่วมุมห้อง', 'lamp', '#ffc845'), N('lamp_table', 'โคมไฟตั้งโต๊ะเซรามิก', 'วางข้างโซฟาพอดี', 'lamp', '#d8b98f'),
       N('lamp_pendant', 'โคมไฟห้อยเพดานงานสาน', 'อบอุ่นแบบธรรมชาติ', 'lantern', '#8a5a2b'), N('lamp_strip', 'ไฟเส้น LED หลังทีวี', 'เปลี่ยนสีได้ตามอารมณ์', 'bulb', '#e0337a'),
-      N('lamp_salt', 'โคมไฟหินเกลือ', 'แสงส้มนวล ๆ', 'lamp', '#f08a24'), N('lamp_smart', 'หลอดไฟอัจฉริยะ สั่งผ่านมือถือ', 'ตั้งเวลาเปิดปิดได้', 'bulb', '#3f7cac')]),
+      N('lamp_salt', 'โคมไฟหินเกลือ', 'แสงส้มนวล ๆ', 'lamp', '#f08a24'), N('lamp_smart', 'หลอดไฟอัจฉริยะ สั่งผ่านมือถือ', 'ตั้งเวลาเปิดปิดได้', 'bulb', '#3f7cac'),
+      N('lamp_arc', 'โคมไฟก้านโค้งเหนือโซฟา', 'ส่องลงมาตรงที่นั่งอ่านหนังสือ', 'lamp', '#2c3e70'), N('lamp_lantern', 'ตะเกียงไฟวินเทจ', 'แสงสลัว ๆ แบบคาเฟ่', 'lantern', '#c4683f')]),
     R('home_plant', 'home', 'taste', 'เลือกต้นไม้หรือของสีเขียวมาวางในห้อง', 'เลือกได้อย่างเดียว', [
       N('plant_monstera', 'มอนสเตอร่าใบใหญ่', 'มุมห้องดูมีชีวิต', 'plant', '#4f7a3a'), N('plant_fig', 'ไทรใบสักในกระถางดินเผา', 'สูงโปร่ง ดูโล่ง', 'plant', '#2f6b3a'),
       N('plant_cactus', 'แคคตัสหลายกระถาง', 'ดูแลง่าย ไม่ต้องรดน้ำบ่อย', 'plant', '#9cb39a'), N('plant_hanging', 'พลูด่างแขวนริมหน้าต่าง', 'ใบห้อยลงมาสวย ๆ', 'plant', '#4f8a7a'),
-      N('plant_bonsai', 'บอนไซ', 'ค่อย ๆ ตัดแต่งเป็นงานอดิเรก', 'plant', '#5b4636'), N('plant_dried', 'แจกันดอกไม้แห้ง', 'ไม่ต้องดูแลเลย', 'vase', '#d8b98f')]),
+      N('plant_bonsai', 'บอนไซ', 'ค่อย ๆ ตัดแต่งเป็นงานอดิเรก', 'plant', '#5b4636'), N('plant_dried', 'แจกันดอกไม้แห้ง', 'ไม่ต้องดูแลเลย', 'vase', '#d8b98f'),
+      N('plant_herb', 'กระถางสมุนไพรริมหน้าต่าง', 'โหระพา สะระแหน่ เด็ดมาทำกับข้าวได้', 'pot', '#6b8e23'), N('plant_terrarium', 'สวนขวดแก้วใบเล็ก', 'ต้นไม้จิ๋วในโหลแก้ว', 'vase', '#4f8a7a')]),
     R('home_art', 'home', 'taste', 'เลือกของแต่งผนังห้องนั่งเล่น', 'เลือกได้ชิ้นเดียว', [
       N('art_poster', 'โปสเตอร์หนังเรื่องโปรดใส่กรอบ', 'บอกว่าเราชอบอะไร', 'frame', '#d9443c'), N('art_canvas', 'ภาพวาดสีน้ำมัน', 'งานศิลปะชิ้นโปรด', 'frame', '#6a4c93'),
       N('art_mirror', 'กระจกบานใหญ่ทรงโค้ง', 'ห้องดูกว้างขึ้น', 'window', '#a9cfe8'), N('art_shelf', 'ชั้นลอยโชว์ของสะสม', 'ตั้งของที่ชอบให้เห็น', 'shelf', '#8a5a2b'),
-      N('decor_guitar', 'กีตาร์โปร่งแขวนผนัง', 'แต่งผนังได้ หยิบมาเล่นได้', 'guitar', '#c46b8a'), N('art_photos', 'รูปถ่ายกับคนที่รัก', 'เรียงเป็นแกลเลอรีเล็ก ๆ', 'frame', '#f2a516')]),
+      N('decor_guitar', 'กีตาร์โปร่งแขวนผนัง', 'แต่งผนังได้ หยิบมาเล่นได้', 'guitar', '#c46b8a'), N('art_photos', 'รูปถ่ายกับคนที่รัก', 'เรียงเป็นแกลเลอรีเล็ก ๆ', 'frame', '#f2a516'),
+      N('art_clock', 'นาฬิกาแขวนผนังดีไซน์เก๋', 'ใช้งานได้และสวยด้วย', 'clock', '#3f7cac'), N('art_books', 'ชั้นหนังสือติดผนัง', 'เรียงหนังสือเล่มโปรด', 'book', '#5b4636')]),
     R('home_speaker', 'home', 'speaker', 'เลือกลำโพงสำหรับห้องนั่งเล่น', 'เลือกได้ตัวเดียว', sp('home_speaker'), 'speaker_type'),
     R('home_scent', 'home', 'taste', 'อยากให้ห้องมีกลิ่นแบบไหน', 'เลือกได้อย่างเดียว', [
       N('scent_candle', 'เทียนหอม', 'จุดตอนเย็นให้ผ่อนคลาย', 'candle', '#f08a24'), N('scent_diffuser', 'เครื่องพ่นอโรมา', 'ห้องหอมทั้งวัน', 'diffuser', '#9cb39a'),
       N('scent_reed', 'ก้านไม้หอมในขวดแก้ว', 'หอมเบา ๆ ไม่ต้องเสียบปลั๊ก', 'vase', '#d8b98f'), N('scent_incense', 'กำยาน', 'กลิ่นหอมแบบดั้งเดิม', 'candle', '#8a5a2b'),
-      N('scent_flowers', 'ดอกไม้สดในแจกัน', 'หอมตามธรรมชาติ', 'vase', '#e0337a'), N('scent_fresh', 'เปิดหน้าต่างให้ลมเข้า', 'ไม่ชอบกลิ่นปรุงแต่ง', 'window', '#a9cfe8')]),
+      N('scent_flowers', 'ดอกไม้สดในแจกัน', 'หอมตามธรรมชาติ', 'vase', '#e0337a'), N('scent_fresh', 'เปิดหน้าต่างให้ลมเข้า', 'ไม่ชอบกลิ่นปรุงแต่ง', 'window', '#a9cfe8'),
+      N('scent_spray', 'สเปรย์หอมปรับอากาศ', 'ฉีดทีเดียวหอมทันที', 'bottle', '#c46b8a'), N('scent_coffee', 'กลิ่นกาแฟคั่วในห้อง', 'ชงกาแฟเองทุกเช้า', 'mug', '#6f4e37')]),
     // ── มุมทำงาน
     R('desk_light', 'desk', 'taste', 'แสงไฟแบบไหนที่ทำงานได้ดีที่สุด', 'นึกถึงมุมที่นั่งนาน ๆ', [
       N('light_daylight', 'ไฟขาวสว่าง', 'ชัด ตื่นตัว', 'bulb', '#e8eef5'), N('light_warm', 'ไฟส้มอุ่น', 'สบายตา ผ่อนคลาย', 'bulb', '#ffb347'),

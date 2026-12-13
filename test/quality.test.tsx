@@ -73,7 +73,13 @@ describe('rounds', () => {
     for (let n = 0; n < 50; n++) for (const r of playRounds(buildRounds(), random).shown) {
       const text = `${r.prompt} ${r.hint} ${r.builtOnName ?? ''}`
       expect(text).not.toMatch(/เพลง|เสียง|หูฟัง/)
-      if (r.id === 'home_speaker') expect(r.options.every(o => o.isSpeaker)).toBe(true)
+      if (r.id === 'home_speaker') {
+        expect(r.options.every(o => o.isSpeaker)).toBe(true)
+        // all six speaker types, one model of each, every one a model that suits a living room
+        expect(r.options).toHaveLength(6)
+        expect(new Set(r.options.map(o => o.value)).size).toBe(6)
+        expect(r.options.every(o => { const s = SPEAKERS.find(x => x.id === o.id); return !!s && fitsRound('home_speaker', s) })).toBe(true)
+      }
       else expect(text).not.toMatch(/ลำโพง/)
     }
   })
@@ -85,7 +91,7 @@ describe('rounds', () => {
     for (const [id, re] of Object.entries(prefix)) {
       const r = rounds.find(x => x.id === id)!
       expect(r.options.every(o => re.test(o.id) && !o.isSpeaker), id).toBe(true)
-      expect(r.options.length).toBeGreaterThanOrEqual(6)
+      expect(r.options.length).toBeGreaterThanOrEqual(r.id === 'home_speaker' ? 6 : 8)
     }
   })
   it('has one pick step per screen, 8 activities, and 7 of them with a speaker scene', () => {
@@ -263,12 +269,12 @@ describe('quality flags', () => {
     expect(game).toHaveLength(SCENE_SPEAKERS.game_setup)
     expect(game.every(l => l.label === 'No' && l.basis === 'other_item' && l.music === true)).toBe(true)
   })
-  it('in the speaker-only step the speaker picked is Yes and the other three are No (not_picked)', () => {
+  it('in the speaker-only step the speaker picked is Yes and the other five are No (not_picked)', () => {
     const { shown, picks } = play(r => r.id === 'home_speaker' ? r.options[2].id : r.options[0].id, 4000)
     const home = buildLabels(shown, picks).filter(l => l.round === 'home_speaker')
-    expect(home).toHaveLength(4)
+    expect(home).toHaveLength(6)
     expect(home.filter(l => l.label === 'Yes')).toHaveLength(1)
-    expect(home.filter(l => l.basis === 'not_picked')).toHaveLength(3)
+    expect(home.filter(l => l.basis === 'not_picked')).toHaveLength(5)
     expect(home.every(l => l.kind === 'speaker')).toBe(true)
   })
   it('a speaker picked in a scene is Yes and the other speakers there are No (not_picked)', () => {

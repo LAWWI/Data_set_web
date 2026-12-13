@@ -61,7 +61,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.5.0)
+## Flow (app 2.6.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
    About 8–10 minutes in all.
 2. Eight activities, each told as a small story: **แต่งบ้านหลังใหม่**, **จัดมุมทำงาน**, **ทำอาหารมื้อเย็น**,
@@ -70,15 +70,15 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
      that fit the activity (`src/data/questions.ts`). Every activity covers all four dichotomies (8 items in home,
      desk, trip and party; 4 in kitchen, workout, beach and game). Half the items put E/S/T/J on the left, half on
      the right. Not an official MBTI® test.
-   - Picks (`src/data/products.ts`): nothing asks about music. **แต่งบ้านหลังใหม่** (2.5.0) is split into one step per
+   - Picks (`src/data/products.ts`): nothing asks about music. **แต่งบ้านหลังใหม่** (2.5.0, widened in 2.6.0) is split into one step per
      kind of accessory, and each step shows only that kind: wall colour (`home_wall`), lamp (`home_light`), plant
      (`home_plant`), wall decor (`home_art`, the guitar for the wall is here), **speaker** (`home_speaker`, kind
-     `speaker`: 4 speakers only, pick one or "none") and scent (`home_scent`). The other six activities with speakers
+     `speaker`: since 2.6.0 all 6 speaker types, one living-room model of each, pick one or "none") and scent (`home_scent`). Each non-speaker home step offers 8 options (2.6.0). The other six activities with speakers
      keep a mixed scene where the person picks one thing to bring or place, and speakers are only some of the things on offer:
 
      | Scene step | Other things on screen | Speakers |
      |---|---|---|
-     | `home_speaker` (speakers only) | none | 4 |
+     | `home_speaker` (speakers only, one of each type) | none | 6 |
      | `desk_finish` | wireless charger, desk pad, monitor stand, note board (or noise-cancelling headphones *) | 3 |
      | `kitchen_gadget` | air fryer, coffee maker, knife set + one tool for the menu picked † | 2 |
      | `trip_gear` (by the campfire) | lantern, e-reader, film camera, hammock, card game (or guitar *) | 2 |
@@ -93,7 +93,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
      **Where speakers can show** is set by hand per model in `SPEAKER_SCENES`, checked against each name, type and
      size: a kitchen speaker only in the kitchen, a pool speaker only at the beach, computer speakers only on a desk or
      a gaming corner, big party speakers never on a desk or in the kitchen. A test enforces these rules.
-     Speakers in a scene are always of at least two types, so a pick shows which type wins. 21 different models per
+     Speakers in a scene are always of at least two types, so a pick shows which type wins. 23 different models per
      person, none shown twice.
 
      **Linked steps (†)**: the step builds on an earlier pick and says so ("ต่อจากที่คุณเลือก …"): kitchen tool ←
@@ -139,7 +139,7 @@ an admin export function and a public count function. It is separate from Verdic
 
 ## Data quality
 - Every round that shows speakers has a "none of these" button. Picking it labels every speaker in that round No (`basis = none_of_these`).
-- No speaker model is shown twice to the same person (21 different models out of 60 in catalog `spk-v4`: 10 each of portable,
+- No speaker model is shown twice to the same person (23 different models out of 60 in catalog `spk-v4`: 10 each of portable,
   smart, bookshelf, party, soundbar and desktop speakers, with price, size and colour variety).
 - **Brands (2.4.0, catalog `spk-v4`).** Every speaker card shows a real brand. Each model lists 2–4 brands that really sell that
   kind of speaker at about that price and look (`SPEAKER_BRANDS` in `src/data/products.ts`); for each person one of them is drawn at
