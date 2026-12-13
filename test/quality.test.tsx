@@ -38,7 +38,8 @@ describe('rounds', () => {
         } else expect(spk).toHaveLength(0)
       }
     }
-  })
+    // 3000 simulated people take about 2–6 s depending on the machine, past vitest's 5 s default on CI runners
+  }, 30_000)
   it('puts every speaker only where it makes sense', () => {
     const scenes = (id: string) => SPEAKER_SCENES[id] ?? []
     for (const s of SPEAKERS) {
