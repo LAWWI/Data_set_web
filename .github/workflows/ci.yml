@@ -72,7 +72,7 @@ jobs:
         run: node scripts/test-summary.mjs test-results/junit.xml test-results/junit-demo.xml >> "$GITHUB_STEP_SUMMARY"
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: test-results/
@@ -101,7 +101,7 @@ jobs:
       - name: Build demo
         run: npm run build:demo
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: site-build
           path: |
