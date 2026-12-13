@@ -11,6 +11,10 @@ export interface Pick {
   picked_value: string | null
   picked_is_speaker: boolean
   ms: number
+  /** Linked steps: the earlier pick this step built on (null if none / not linked). */
+  built_on?: string | null
+  /** Steps with a music item: true when it was swapped in because earlier picks showed an interest in music. */
+  music?: boolean | null
 }
 
 /** One pick step: a grid of options (shuffled order given by the caller) and a "none" button. */
@@ -20,6 +24,7 @@ export function PickStep({ round, order, chosen, onChoose }: {
   const wide = order.length > 6
   return (
     <>
+      {round.builtOnName ? <p className="mt-1 text-sm text-ink/60" data-built-on={round.builtOn ?? ''}>ต่อจากที่คุณเลือก “{round.builtOnName}”</p> : null}
       <h2 className="mt-1 font-display text-2xl leading-snug sm:text-3xl" data-round={round.id}>{round.prompt}</h2>
       <p className="mt-1 text-ink/60">{round.hint}</p>
       <div className={`mt-6 grid grid-cols-2 gap-3 ${wide ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>

@@ -29,28 +29,43 @@ export function walkJourney(aim: string, pickFor: (round: string, options: HTMLE
   throw new Error('journey did not finish')
 }
 
-import { buildRounds, CATALOG_VERSION } from '../src/data/products'
+import { buildRounds, CATALOG_VERSION, resolveRound, ROUND_IDS, type Round } from '../src/data/products'
+import type { Pick } from '../src/components/Products'
 import { ITEMS } from '../src/data/questions'
 import { buildLabels } from '../src/lib/labels'
 import { assessQuality } from '../src/lib/quality'
 import { scoreQuiz, leanOf, type QuizAnswer } from '../src/lib/mbti'
 
+/**
+ * Plays the pick steps in screen order the way the app does: each step is worked out from the picks before it
+ * (linked items, music swap), then `how` chooses. Returns the steps as shown and the picks.
+ */
+export function playRounds(rounds: Round[], how: (r: Round, k: number) => string, ms: (k: number) => number = () => 4000) {
+  const shown: Round[] = [], picks: Pick[] = []
+  ROUND_IDS.forEach((id, k) => {
+    const r = resolveRound(rounds.find(x => x.id === id)!, picks, rounds)
+    const picked = how(r, k)
+    const o = r.options.find(x => x.id === picked)
+    shown.push(r)
+    picks.push({ round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked,
+      picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: ms(k),
+      ...(r.link ? { built_on: r.builtOn ?? null } : {}), ...(r.musicSwap ? { music: r.music ?? null } : {}) })
+  })
+  return { shown, picks }
+}
+
 /** A saved response built with the app's own functions (no browser): a speaker picked whenever shown, "none" in one step. */
 export function makeRow(id: string) {
-  const rounds = buildRounds()
-  const picks = rounds.map((r, k) => {
+  const { shown: rounds, picks } = playRounds(buildRounds(), (r, k) => {
     const spk = r.options.find(o => o.isSpeaker)
-    const picked = r.kind === 'check' ? r.expect! : r.id === 'party_bring' ? 'none' : (spk ?? r.options[k % r.options.length]).id
-    const o = r.options.find(x => x.id === picked)
-    return { round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked,
-      picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: 3000 + k * 200 }
-  })
+    return r.kind === 'check' ? r.expect! : r.id === 'party_bring' ? 'none' : (spk ?? r.options[k % r.options.length]).id
+  }, k => 3000 + k * 200)
   const answers: QuizAnswer[] = ITEMS.map((it, i) => {
     const value = (i % 5) + 1
     return { q: it.id, axis: it.axis, activity: it.activity, value, left: it.left.pole, lean: leanOf(it.left.pole, it.right.pole, value), ms: 9000 }
   })
   const { type, scores } = scoreQuiz(answers)
   return { id, created_at: new Date().toISOString(), mbti_type: type, axis_scores: scores, quiz_answers: answers, product_picks: picks,
-    speaker_labels: buildLabels(rounds, picks), catalog_version: CATALOG_VERSION, speaker_in_mixed: 8, mixed_rounds: 9,
+    speaker_labels: buildLabels(rounds, picks), catalog_version: CATALOG_VERSION, speaker_in_mixed: 7, mixed_rounds: 8,
     device: 'mobile', age_range: '23–29', duration_sec: 420, ...assessQuality(rounds, picks, 420, answers) }
 }

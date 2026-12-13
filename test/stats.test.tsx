@@ -5,16 +5,12 @@ import { buildLabels } from '../src/lib/labels'
 import { assessQuality } from '../src/lib/quality'
 import { computeStats, statsText } from '../src/lib/stats'
 import { Analytics } from '../src/components/Analytics'
+import { playRounds } from './walk'
 
 // synthetic respondents built with the app's own functions: careful ones and careless ones
 function fake(i: number, careless: boolean) {
-  const rounds = buildRounds()
-  const picks = rounds.map((r, k) => {
-    const picked = careless ? (r.noneLabel ? 'none' : r.options[0].id === r.expect ? r.options[1].id : r.options[0].id)
-      : r.kind === 'check' ? r.expect! : r.options[((i + k) % 4) % r.options.length].id
-    const o = r.options.find(x => x.id === picked)
-    return { round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: careless ? 400 : 2500 + k * 300 }
-  })
+  const { shown: rounds, picks } = playRounds(buildRounds(), (r, k) => careless ? (r.noneLabel ? 'none' : r.options[0].id === r.expect ? r.options[1].id : r.options[0].id)
+    : r.kind === 'check' ? r.expect! : r.options[((i + k) % 4) % r.options.length].id, k => (careless ? 400 : 2500 + k * 300))
   const dur = careless ? 25 : 400
   return { id: `r${i}`, mbti_type: i % 2 ? 'INTJ' : 'ENFP', device: 'mobile', age_range: null, duration_sec: dur, product_picks: picks,
     speaker_labels: buildLabels(rounds, picks), ...assessQuality(rounds, picks, dur) }

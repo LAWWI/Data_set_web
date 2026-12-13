@@ -19,7 +19,7 @@ beforeAll(() => {
 })
 
 describe('full participant flow', () => {
-  it('consent → 8 activities (48 items, 21 picks, no direct music question) → age → saved → result', async () => {
+  it('consent → 8 activities (48 items, 21 picks, linked steps, no direct music question) → age → saved → result', async () => {
     render(<App />)
     const start = screen.getByRole('button', { name: 'เริ่มทำแบบทดสอบ' }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
@@ -31,7 +31,7 @@ describe('full participant flow', () => {
     fireEvent.click(start)
 
     // Personality items aiming for INTJ; picks: a speaker whenever one is shown, except "none" in the party scene
-    // and the sport earbuds in the workout scene; the bottle in the attention check.
+    // running in the workout step and then the sport earbuds there; the bottle in the attention check.
     const { seenRounds, speakers } = walkJourney('INTJ', (round, opts, none) => {
       const spk = opts.filter(o => /^S\d+$/.test(o.dataset.option!))
       if (round === 'trip_check') { expect(none).toBeUndefined(); return opts.find(o => o.dataset.option === 'chk_bottle')! }
@@ -40,8 +40,9 @@ describe('full participant flow', () => {
         expect(spk).toHaveLength(SCENE_SPEAKERS[round as SceneRound])
         expect(opts.length - spk.length).toBeGreaterThanOrEqual(4)
       } else expect(spk).toHaveLength(0)
-      expect(opts.length).toBeGreaterThanOrEqual(5)
+      expect(opts.length).toBeGreaterThanOrEqual(4)
       if (round === 'party_bring') return none!
+      if (round === 'workout_type') return opts.find(o => o.dataset.option === 'wo_run')!
       if (round === 'workout_gear') return opts.find(o => o.dataset.option === 'wg_earbuds')!
       return spk[0] ?? opts[0]
     })
@@ -62,13 +63,18 @@ describe('full participant flow', () => {
     expect(row.axis_scores).toEqual({ E: 0, I: 100, S: 0, N: 100, T: 100, F: 0, J: 100, P: 0 })
     expect(row.product_picks).toHaveLength(21)
     expect(row.product_picks.some((p: any) => /music|audio/.test(p.round))).toBe(false)
-    expect(row.mixed_rounds).toBe(9)
+    expect(row.mixed_rounds).toBe(8)
     expect(row.speaker_in_mixed).toBe(7)
     expect(row.age_range).toBe('23–29')
     expect(row.speaker_labels).toHaveLength(TOTAL_SPEAKERS)
     expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(7)
     expect(row.speaker_labels.filter((l: any) => l.basis === 'none_of_these')).toHaveLength(SCENE_SPEAKERS.party_bring)
-    expect(row.speaker_labels.filter((l: any) => l.basis === 'other_item')).toHaveLength(SCENE_SPEAKERS.workout_gear)
+    expect(row.speaker_labels.filter((l: any) => l.basis === 'other_item')).toHaveLength(0)
+    // linked steps: the workout gear followed "running"; a speaker picked early on swaps the music item in later
+    expect(row.product_picks.find((p: any) => p.round === 'workout_gear').built_on).toBe('wo_run')
+    for (const id of ['desk_finish', 'trip_gear', 'beach_pack', 'game_setup', 'party_bring']) expect(row.product_picks.find((p: any) => p.round === id).music).toBe(true)
+    expect(row.product_picks.find((p: any) => p.round === 'party_bring').shown).toContain('pb_mic')
+    expect(row.speaker_labels.filter((l: any) => l.round === 'party_bring').every((l: any) => l.music === true)).toBe(true)
     expect(new Set(row.speaker_labels.map((l: any) => l.item)).size).toBe(TOTAL_SPEAKERS)
     expect(row.catalog_version).toBe('spk-v3')
     expect(row.attention_passed).toBe(true)
@@ -81,7 +87,7 @@ describe('full participant flow', () => {
     expect(tv.picked_is_speaker).toBe(true)
     expect(row.speaker_type).toBe(tv.picked_value)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
-    expect(row.app_version).toBe('2.2.0')
+    expect(row.app_version).toBe('2.3.0')
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     console.log('ROW', JSON.stringify(row).slice(0, 600))
     cleanup()

@@ -5,7 +5,7 @@ import type { Pick } from './components/Products'
 import { Result } from './components/Result'
 import { Admin } from './components/Admin'
 import { scoreQuiz, type QuizAnswer } from './lib/mbti'
-import { buildRounds, CATALOG_VERSION, SPEAKER_BY_ID } from './data/products'
+import { buildRounds, CATALOG_VERSION, SPEAKER_BY_ID, type Round } from './data/products'
 import { buildLabels } from './lib/labels'
 import { assessQuality } from './lib/quality'
 import { supabase, supabaseReady, TABLE } from './lib/supabase'
@@ -26,6 +26,8 @@ export default function App() {
   const startedAt = useRef(0)
   const [rid] = useState(respondentId)
   const [rounds, setRounds] = useState(buildRounds)
+  // the steps as this person saw them (linked steps change with earlier picks); labels and the result use these
+  const [shown, setShown] = useState<Round[]>([])
 
   useEffect(() => {
     const on = () => setIsAdmin(location.hash === '#admin')
@@ -38,7 +40,7 @@ export default function App() {
 
   const { type, scores } = scoreQuiz(quiz)
 
-  const submit = async (answers: QuizAnswer[], p: Pick[], age: string | null) => {
+  const submit = async (answers: QuizAnswer[], p: Pick[], age: string | null, seen: Round[]) => {
     setSaving(true); setError(null)
     const { type, scores } = scoreQuiz(answers)
     // speaker_* columns: the speaker the person placed by the TV, or else the first speaker they picked anywhere
@@ -61,14 +63,14 @@ export default function App() {
       speaker_price: fav?.price ?? null,
       speaker_feature: fav?.feature ?? null,
       speaker_use: fav?.use ?? null,
-      speaker_labels: buildLabels(rounds, p),
+      speaker_labels: buildLabels(seen, p),
       catalog_version: CATALOG_VERSION,
       speaker_in_mixed: mixed.filter(x => x.picked_is_speaker).length,
       mixed_rounds: mixed.length,
       age_range: age,
       device: deviceKind(),
       duration_sec,
-      ...assessQuality(rounds, p, duration_sec, answers),
+      ...assessQuality(seen, p, duration_sec, answers),
       app_version: APP_VERSION,
     }
     if (DEMO) demoSave(row)
@@ -84,6 +86,7 @@ export default function App() {
     setSaving(false)
     setQuiz(answers)
     setPicks(p)
+    setShown(seen)
     setStage('result')
   }
 
@@ -93,5 +96,5 @@ export default function App() {
     setStage('journey')
   }} />
   if (stage === 'journey') return <Journey rounds={rounds} saving={saving} error={error} onDone={submit} />
-  return <Result rounds={rounds} type={type} scores={scores} picks={picks} respondent={rid} onRestart={() => { setRounds(buildRounds()); setQuiz([]); setPicks([]); setStage('consent') }} />
+  return <Result rounds={shown} type={type} scores={scores} picks={picks} respondent={rid} onRestart={() => { setRounds(buildRounds()); setShown([]); setQuiz([]); setPicks([]); setStage('consent') }} />
 }

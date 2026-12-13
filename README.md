@@ -61,7 +61,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.2.0)
+## Flow (app 2.3.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
    About 8–10 minutes in all.
 2. Eight activities, each told as a small story: **แต่งบ้านหลังใหม่**, **จัดมุมทำงาน**, **ทำอาหารมื้อเย็น**,
@@ -70,26 +70,43 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
      that fit the activity (`src/data/questions.ts`). Every activity covers all four dichotomies (8 items in home,
      desk, trip and party; 4 in kitchen, workout, beach and game). Half the items put E/S/T/J on the left, half on
      the right. Not an official MBTI® test.
-   - Picks (`src/data/products.ts`): nothing asks about music or speakers. Each activity has a scene where the person
-     picks one thing to bring or place, and speakers are only some of the things on offer:
+   - Picks (`src/data/products.ts`): nothing asks about music or speakers. Seven activities have a scene where the
+     person picks one thing to bring or place, and speakers are only some of the things on offer:
 
      | Scene step | Other things on screen | Speakers |
      |---|---|---|
-     | `home_decor` | plant, floor lamp, rug, wall art, candle | 1 |
+     | `home_decor` | plant, floor lamp, guitar for the wall, wall art, candle | 1 |
      | `home_tv` (beside the TV) | dried flowers, display shelf, game console, aroma diffuser | 3 |
-     | `desk_finish` | wireless charger, desk pad, monitor stand, note board | 3 |
-     | `kitchen_gadget` | air fryer, coffee maker, recipe tablet, knife set | 2 |
-     | `trip_gear` (by the campfire) | lantern, e-reader, film camera, hammock, card game | 2 |
-     | `workout_gear` | sport earbuds, smartwatch, yoga mat, cold bottle | 2 |
-     | `beach_pack` | cooler, swim ring, mat and umbrella, frisbee | 3 |
-     | `game_setup` | controller, gaming chair, LED lights, mini fridge | 3 |
-     | `party_bring` (what you bring to a friend's party) | board game, snack platter, instant camera, balloons | 4 |
+     | `desk_finish` | wireless charger, desk pad, monitor stand, note board (or noise-cancelling headphones *) | 3 |
+     | `kitchen_gadget` | air fryer, coffee maker, knife set + one tool for the menu picked † | 2 |
+     | `trip_gear` (by the campfire) | lantern, e-reader, film camera, hammock, card game (or guitar *) | 2 |
+     | `beach_pack` | cooler, swim ring (or ukulele *), mat and umbrella + one thing for the beach picked † | 3 |
+     | `game_setup` | controller, gaming chair, LED lights (or gaming headset *), mini fridge | 3 |
+     | `party_bring` (what you bring to a friend's party) | board game, snack platter, instant camera, balloons (or karaoke mic *) | 4 |
 
-     Speakers in a scene fit the place (e.g. outdoor or waterproof at the beach) and are always of at least two
-     different types, so a pick shows which type wins. 23 different models per person, none shown twice.
-     The other steps are plain taste picks (wall colour, desk light, menu, shoes, bag, workout, beach, game genre,
-     party food and lights) plus the attention check in the trip (pick "ขวดน้ำ").
-   - Every round's option order is shuffled per person.
+     The workout step shows **no speaker** (nobody carries one to work out). Its gear follows the workout picked †
+     (running shoes for a runner, goggles for a swimmer, a helmet for a cyclist…) and always holds one audio item
+     (sport earbuds, pool earbuds or open-ear earbuds), which works as a plain music signal.
+
+     **Where speakers can show** is set by hand per model in `SPEAKER_SCENES`, checked against each name, type and
+     size: a kitchen speaker only in the kitchen, a pool speaker only at the beach, computer speakers only on a desk or
+     a gaming corner, big party speakers never on a desk or in the kitchen. A test enforces these rules.
+     Speakers in a scene are always of at least two types, so a pick shows which type wins. 21 different models per
+     person, none shown twice.
+
+     **Linked steps (†)**: the step builds on an earlier pick and says so ("ต่อจากที่คุณเลือก …"): kitchen tool ←
+     menu, workout gear ← workout, beach item ← beach, gaming corner ← game genre, party item ← party lights.
+     **Music items (\*)**: once earlier picks show an interest in music (at least two of: any speaker, the guitar,
+     headphones, earbuds…; one stray click is not enough), one ordinary item in the later scene is swapped for a music item. The speakers and the number of
+     options stay the same. The **speakers are drawn at random up front and never depend on any answer**, so who sees
+     which speaker is not steered by what they picked; only the things around the speakers change.
+     Each pick records `built_on` (the earlier pick it followed) and `music` (whether the music item was swapped in);
+     labels carry `music` too, and every export has a `music_variant` column.
+
+     The other steps are plain taste picks (wall colour, desk light, desk item, menu, shoes, bag, workout, beach,
+     game genre, party food and lights) plus the attention check in the trip (pick "ขวดน้ำ").
+   - Every round's option order is shuffled per person (linked items in a fixed random order per person, so a step
+     looks the same if the person goes back to it).
    - Picks are **not** used to score the type, so the type and the speaker choices stay independent for training.
 3. Optional age range → one row saved to `public.mbti_dataset_responses` → result page (type + style picks).
    The `speaker_*` columns describe the speaker placed beside the TV, or else the first speaker picked anywhere,
@@ -97,7 +114,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
 Labels per speaker shown: **Yes** = picked; **No** with basis `not_picked` (another speaker won), `none_of_these`
 (the person pressed "ไม่ถูกใจสักอัน") or `other_item` (a non-speaker thing won: the weakest No, left out of the
-clean JSONL). Rows saved by app 2.1.0 and 1.0.0 keep their own round ids and stay usable in every export.
+clean JSONL). Rows saved by app 2.2.0, 2.1.0 and 1.0.0 keep their own round ids and stay usable in every export.
 
 No name, email or phone is collected. `respondent_id` is a random id kept in the visitor's browser.
 
@@ -119,7 +136,7 @@ an admin export function and a public count function. It is separate from Verdic
 
 ## Data quality
 - Every round that shows speakers has a "none of these" button. Picking it labels every speaker in that round No (`basis = none_of_these`).
-- No speaker model is shown twice to the same person (23 different models out of 60 in catalog `spk-v3`: 10 each of portable,
+- No speaker model is shown twice to the same person (21 different models out of 60 in catalog `spk-v3`: 10 each of portable,
   smart, bookshelf, party, soundbar and desktop speakers, with price, size and colour variety).
 - One attention-check round (`trip_check`) asks the person to pick the water bottle; `attention_passed` records the result.
 - Time per round and per item page is kept (`ms`). Flags: `failed_attention`, `too_fast` (median pick under 1.5 s, 4+ picks
@@ -131,8 +148,10 @@ an admin export function and a public count function. It is separate from Verdic
 ## Like / Not Like labels (implicit)
 Nobody is asked "do you like this?" or anything about music. In every scene that shows speakers, the speaker the person
 picks is labelled **Yes** and every other speaker shown in that scene is **No**. Labels are saved per item in
-`speaker_labels` as `{round, kind, item, label, basis, ms}`. Each person gives 23 speaker labels, up to 9 Yes (one per scene).
-In a scene a person may pick a non-speaker thing such as the yoga mat or earbuds, which makes the speakers there No (`basis = other_item`).
+`speaker_labels` as `{round, kind, item, label, basis, ms, music?}`. Each person gives 21 speaker labels, up to 8 Yes (one per scene).
+In a scene a person may pick a non-speaker thing such as the guitar or the headset, which makes the speakers there No (`basis = other_item`).
+Music lovers see a music item beside the speakers in five scenes, so their `other_item` share can be higher: compare
+or split by `music_variant` when training, and the clean JSONL drops `other_item` labels anyway.
 In the TALLRec JSONL, the liked/not-liked history for a target speaker comes only from the person's **other** rounds,
 so the answer for the target can't be read from the other speakers shown next to it.
 
@@ -143,7 +162,7 @@ so the answer for the target can't be read from the other speakers shown next to
    ```
 2. Open `/#admin` on the site, enter the password.
 3. Buttons: **CSV (1 row per person)** with type, % per pole, `item_h1`..`item_p8` (1–5), older `v1_q*` answers, speaker columns, pick per round, age, device, duration;
-   **CSV picks (1 row per round)** for model training (round, picked, position shown, time to pick);
+   **CSV picks (1 row per round)** for model training (round, picked, position shown, time to pick, `built_on`, `music_variant`);
    **JSONL TALLRec (Yes/No)** one line per labelled speaker with `instruction`, `input` (MBTI, liked and not-liked speakers
    from the same person, target speaker) and `output` `Yes.`/`No.`; **CSV Like/Not Like** one row per labelled speaker. All exports carry the quality columns.
    **JSONL clean set** keeps only `quality_ok` responses and drops `other_item` labels.

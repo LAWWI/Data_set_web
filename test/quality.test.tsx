@@ -1,42 +1,37 @@
 import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { buildRounds, SPEAKER_BY_ID, SCENE_SPEAKERS, SCENE_POOL, SPEAKER_FITS, TOTAL_SPEAKERS, ROUND_IDS, ACTIVITIES, type SceneRound } from '../src/data/products'
+import { buildRounds, resolveRound, SPEAKERS, SPEAKER_BY_ID, SPEAKER_SCENES, SCENE_SPEAKERS, SCENE_POOL, fitsScene, MUSIC_CUES, TOTAL_SPEAKERS, ROUND_IDS, ACTIVITIES, type Round, type SceneRound } from '../src/data/products'
 import { ProductIcon } from '../src/components/ProductIcon'
-import { makeRow } from './walk'
+import { makeRow, playRounds } from './walk'
 import { ITEMS } from '../src/data/questions'
 import type { QuizAnswer } from '../src/lib/mbti'
 import { assessQuality } from '../src/lib/quality'
 import { buildLabels } from '../src/lib/labels'
-import type { Pick } from '../src/components/Products'
 
-function picksFor(rounds: ReturnType<typeof buildRounds>, how: (r: any, i: number) => string, ms: number): Pick[] {
-  return rounds.map((r, i) => {
-    const picked = how(r, i)
-    const o = r.options.find(x => x.id === picked)
-    return { round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms }
-  })
-}
+const SPK = /^S\d+$/
+const random = (r: Round) => r.kind === 'check' ? r.expect! : Math.random() < 0.15 && r.noneLabel ? 'none' : r.options[Math.floor(Math.random() * r.options.length)].id
 
 describe('rounds', () => {
-  it('never repeats a speaker, keeps speakers where they fit and hides them among other things (3000 draws)', () => {
+  it('never repeats a speaker, keeps speakers where they fit and hides them among other things (3000 people)', () => {
     for (let n = 0; n < 3000; n++) {
-      const rounds = buildRounds()
-      const ids = rounds.flatMap(r => r.options.filter(o => o.isSpeaker).map(o => o.id))
+      const { shown } = playRounds(buildRounds(), random)
+      const ids = shown.flatMap(r => r.options.filter(o => o.isSpeaker).map(o => o.id))
       expect(new Set(ids).size).toBe(ids.length)
       expect(ids).toHaveLength(TOTAL_SPEAKERS)
-      for (const r of rounds) {
+      for (const r of shown) {
         const spk = r.options.filter(o => o.isSpeaker)
         if (r.kind === 'check') expect(r.noneLabel).toBeUndefined()
         else expect(r.noneLabel).toBeTruthy()
         expect(r.kind).not.toBe('ask')
-        expect(r.options.length).toBeGreaterThanOrEqual(5)
+        expect(r.options.length).toBeGreaterThanOrEqual(4)
+        expect(new Set(r.options.map(o => o.id)).size).toBe(r.options.length)
         if (r.id in SCENE_SPEAKERS) {
           const id = r.id as SceneRound
           expect(r.kind).toBe('mixed')
           expect(spk).toHaveLength(SCENE_SPEAKERS[id])
           // speakers are never the majority of a scene: at least 4 other things sit beside them
           expect(r.options.length - spk.length).toBeGreaterThanOrEqual(4)
-          expect(spk.every(o => SPEAKER_FITS[SCENE_POOL[id]](SPEAKER_BY_ID[o.id]))).toBe(true)
+          expect(spk.every(o => fitsScene(SCENE_POOL[id], SPEAKER_BY_ID[o.id]))).toBe(true)
           // speakers of different types, so a pick says which type wins
           if (spk.length > 1) expect(new Set(spk.map(o => SPEAKER_BY_ID[o.id].type)).size).toBeGreaterThan(1)
           expect(spk.every(o => o.value === SPEAKER_BY_ID[o.id].type)).toBe(true)
@@ -44,18 +39,50 @@ describe('rounds', () => {
       }
     }
   })
-  it('never asks about music or speakers directly', () => {
-    for (const r of buildRounds()) expect(`${r.prompt} ${r.hint}`).not.toMatch(/เพลง|ลำโพง|เสียง|หูฟัง/)
+  it('puts every speaker only where it makes sense', () => {
+    const scenes = (id: string) => SPEAKER_SCENES[id] ?? []
+    for (const s of SPEAKERS) {
+      const at = scenes(s.id)
+      expect(at.length, s.id).toBeGreaterThan(0)
+      if (/ครัว/.test(s.name)) expect(at, s.id).toEqual(['kitchen'])
+      if (/สระ|ลอยน้ำ/.test(s.name)) expect(at, s.id).toEqual(['beach'])
+      if (/คอม|เกมมิ่ง|มอนิเตอร์|ใต้จอ/.test(s.name)) expect(at.every(x => x === 'desk' || x === 'game'), s.id).toBe(true)
+      if (/ลุยแคมป์|พกออกนอกบ้าน/.test(s.name)) expect(at, s.id).toContain('trip')
+      if (/คาราโอเกะ/.test(s.name)) expect(at, s.id).toEqual(['party'])
+      if (s.type === 'desktop') expect(at.some(x => x === 'trip' || x === 'beach' || x === 'party'), s.id).toBe(false)
+      if (s.type === 'soundbar') expect(at.some(x => x === 'kitchen' || x === 'beach' || x === 'decor'), s.id).toBe(false)
+      if (s.type === 'party') expect(at.some(x => x === 'desk' || x === 'kitchen' || x === 'decor' || x === 'game'), s.id).toBe(false)
+      if (s.type === 'portable') expect(at.some(x => x === 'tv' || x === 'game'), s.id).toBe(false)
+      if (s.size === 'large' && s.type !== 'desktop') expect(at.some(x => x === 'desk' || x === 'kitchen' || x === 'decor'), s.id).toBe(false)
+      if (at.includes('beach')) expect(s.feature === 'waterproof' || s.use === 'outdoor', s.id).toBe(true)
+    }
+    // and no speaker in the workout step, whatever workout was picked
+    for (const wo of ['wo_run', 'wo_gym', 'wo_yoga', 'wo_swim', 'wo_bike', 'wo_dance', 'none']) {
+      const { shown } = playRounds(buildRounds(), r => r.id === 'workout_type' ? wo : random(r))
+      expect(shown.find(r => r.id === 'workout_gear')!.options.some(o => o.isSpeaker)).toBe(false)
+    }
   })
-  it('has one pick step per screen, 8 activities, every activity with a speaker scene', () => {
+  it('never asks about music or speakers directly', () => {
+    for (let n = 0; n < 50; n++) for (const r of playRounds(buildRounds(), random).shown)
+      expect(`${r.prompt} ${r.hint} ${r.builtOnName ?? ''}`).not.toMatch(/เพลง|ลำโพง|เสียง|หูฟัง/)
+  })
+  it('has one pick step per screen, 8 activities, and 7 of them with a speaker scene', () => {
     const rounds = buildRounds()
     expect(rounds.map(r => r.id).sort()).toEqual([...ROUND_IDS].sort())
     expect(ACTIVITIES).toHaveLength(8)
-    for (const a of ACTIVITIES) expect(rounds.some(r => r.activity === a.id && r.id in SCENE_SPEAKERS)).toBe(true)
+    for (const a of ACTIVITIES) expect(rounds.some(r => r.activity === a.id && r.id in SCENE_SPEAKERS)).toBe(a.id !== 'workout')
+    // every link points to a step that comes earlier
+    for (const r of rounds) if (r.link) expect(ROUND_IDS.indexOf(r.link.round)).toBeLessThan(ROUND_IDS.indexOf(r.id))
   })
-  it('every option and activity has its own drawn icon', () => {
+  it('every option, linked item, music item and activity has its own drawn icon', () => {
     const fallback = renderToStaticMarkup(<ProductIcon icon="__none__" tone="#000" />)
-    const icons = new Set([...buildRounds().flatMap(r => r.options.map(o => o.icon)), ...ACTIVITIES.map(a => a.icon)])
+    const rounds = buildRounds()
+    const icons = new Set([
+      ...rounds.flatMap(r => r.options.map(o => o.icon)),
+      ...rounds.flatMap(r => [...Object.values(r.link?.items ?? {}).flat(), ...(r.link?.fallback ?? [])].map(o => o.icon)),
+      ...rounds.flatMap(r => (r.musicSwap ? [r.musicSwap.in.icon] : [])),
+      ...ACTIVITIES.map(a => a.icon),
+    ])
     for (const icon of icons) expect(renderToStaticMarkup(<ProductIcon icon={icon} tone="#000" />), icon).not.toBe(fallback)
   })
   it('a saved row stays inside the database size limits', () => {
@@ -67,44 +94,98 @@ describe('rounds', () => {
   })
 })
 
+describe('linked steps', () => {
+  it('the workout gear follows the workout picked, and each set has exactly one audio item', () => {
+    const expectFor: Record<string, string> = { wo_run: 'wg_runshoes', wo_gym: 'wg_gloves', wo_yoga: 'wg_block', wo_swim: 'wg_goggles', wo_bike: 'wg_helmet', wo_dance: 'wg_danceshoes', none: 'wg_mat' }
+    for (const [wo, item] of Object.entries(expectFor)) {
+      const { shown, picks } = playRounds(buildRounds(), r => r.id === 'workout_type' ? wo : random(r))
+      const gear = shown.find(r => r.id === 'workout_gear')!
+      expect(gear.options.map(o => o.id), wo).toContain(item)
+      expect(gear.options).toHaveLength(4)
+      expect(gear.options.filter(o => MUSIC_CUES.has(o.id)), wo).toHaveLength(1)
+      expect(picks.find(p => p.round === 'workout_gear')!.built_on).toBe(wo === 'none' ? 'none' : wo)
+      if (wo !== 'none') expect(gear.builtOnName).toBeTruthy()
+    }
+    // swimmers get earbuds made for the pool, cyclists ones that keep the ears open
+    const swim = playRounds(buildRounds(), r => r.id === 'workout_type' ? 'wo_swim' : random(r)).shown.find(r => r.id === 'workout_gear')!
+    expect(swim.options.map(o => o.id)).toContain('wg_swim_audio')
+  })
+  it('kitchen and beach steps add one item that fits the menu or the beach picked', () => {
+    const k = playRounds(buildRounds(), r => r.id === 'kitchen_menu' ? 'menu_curry' : random(r)).shown.find(r => r.id === 'kitchen_gadget')!
+    expect(k.options.map(o => o.id)).toContain('kit_mortar')
+    const b = playRounds(buildRounds(), r => r.id === 'beach_spot' ? 'spot_island' : random(r)).shown.find(r => r.id === 'beach_pack')!
+    expect(b.options.map(o => o.id)).toContain('bp_snorkel')
+  })
+  it('music lovers get a music item in place of an ordinary one; the speakers and the number of options stay the same', () => {
+    const base = buildRounds()
+    const noMusic = (r: Round) => r.kind === 'check' ? r.expect! : (r.options.find(o => !o.isSpeaker && !MUSIC_CUES.has(o.id)) ?? r.options[0]).id
+    const a = playRounds(base, noMusic)
+    // one speaker picked is not enough (could be a stray click)…
+    const one = playRounds(base, r => r.id === 'home_decor' ? r.options.find(o => o.isSpeaker)!.id : noMusic(r))
+    expect(one.shown.find(r => r.id === 'desk_finish')!.music).toBe(false)
+    // …two signs are: a speaker in the living room and one beside the TV
+    const b = playRounds(base, r => r.id === 'home_decor' || r.id === 'home_tv' ? r.options.find(o => o.isSpeaker)!.id : noMusic(r))
+    for (const id of ['desk_finish', 'trip_gear', 'beach_pack', 'game_setup', 'party_bring']) {
+      const x = a.shown.find(r => r.id === id)!, y = b.shown.find(r => r.id === id)!
+      expect(x.music, id).toBe(false); expect(y.music, id).toBe(true)
+      expect(x.options.length).toBe(y.options.length)
+      expect(y.options.map(o => o.id)).toContain(y.musicSwap!.in.id)
+      expect(y.options.map(o => o.id)).not.toContain(y.musicSwap!.out)
+      expect(x.options.map(o => o.id)).toContain(x.musicSwap!.out)
+      const spk = (r: Round) => r.options.filter(o => SPK.test(o.id)).map(o => o.id).sort()
+      expect(spk(y)).toEqual(spk(x))
+      expect(b.picks.find(p => p.round === id)!.music).toBe(true)
+    }
+    // the labels carry which version the person saw
+    const lb = buildLabels(b.shown, b.picks)
+    expect(lb.filter(l => l.round === 'party_bring').every(l => l.music === true)).toBe(true)
+    expect(lb.filter(l => l.round === 'home_tv').every(l => l.music === undefined)).toBe(true)
+  })
+  it('a step looks the same when the person comes back to it with the same earlier picks', () => {
+    const rounds = buildRounds()
+    const { picks } = playRounds(rounds, random)
+    const before = picks.slice(0, ROUND_IDS.indexOf('beach_pack'))
+    const r = rounds.find(x => x.id === 'beach_pack')!
+    expect(resolveRound(r, before, rounds).options.map(o => o.id)).toEqual(resolveRound(r, before, rounds).options.map(o => o.id))
+  })
+})
+
 const answers = (how: 'mixed' | 'same', ms = 9000): QuizAnswer[] => ITEMS.map((it, i) =>
   ({ q: it.id, axis: it.axis, activity: it.activity, value: how === 'same' ? 4 : (i % 5) + 1, left: it.left.pole, lean: '-', ms }))
 
 describe('quality flags', () => {
-  const rounds = buildRounds()
+  const play = (how: (r: Round, i: number) => string, ms: number) => playRounds(buildRounds(), how, () => ms)
   it('careful answers pass', () => {
-    const p = picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[(i % 4) % r.options.length].id, 4000)
-    const q = assessQuality(rounds, p, 400, answers('mixed'))
-    expect(q.quality_ok).toBe(true)
+    const { shown, picks } = play((r, i) => r.kind === 'check' ? r.expect! : r.options[(i % 4) % r.options.length].id, 4000)
+    expect(assessQuality(shown, picks, 400, answers('mixed')).quality_ok).toBe(true)
   })
   it('flags failed check, fast clicks, same position and all-none', () => {
-    const p = picksFor(rounds, r => (r.noneLabel ? 'none' : r.options[0].id === r.expect ? r.options[1].id : r.options[0].id), 300)
-    const q = assessQuality(rounds, p, 20)
+    const a = play(r => (r.noneLabel ? 'none' : r.options[0].id === r.expect ? r.options[1].id : r.options[0].id), 300)
+    const q = assessQuality(a.shown, a.picks, 20)
     expect(q.attention_passed).toBe(false)
     expect(q.quality_flags).toEqual(expect.arrayContaining(['failed_attention', 'too_fast', 'all_none']))
     expect(q.quality_ok).toBe(false)
-    const p2 = picksFor(rounds, r => r.options[0].id, 4000)
-    expect(assessQuality(rounds, p2, 400).quality_flags).toContain('same_position')
-    const straight = assessQuality(rounds, picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[(i % 4) % r.options.length].id, 4000), 400, answers('same'))
-    expect(straight.quality_flags).toEqual(['straight_line'])
-    const rushed = assessQuality(rounds, picksFor(rounds, (r, i) => r.kind === 'check' ? r.expect : r.options[(i % 4) % r.options.length].id, 4000), 400, answers('mixed', 1500))
-    expect(rushed.quality_flags).toEqual(['too_fast'])
+    const b = play(r => r.options[0].id, 4000)
+    expect(assessQuality(b.shown, b.picks, 400).quality_flags).toContain('same_position')
+    const c = play((r, i) => r.kind === 'check' ? r.expect! : r.options[(i % 4) % r.options.length].id, 4000)
+    expect(assessQuality(c.shown, c.picks, 400, answers('same')).quality_flags).toEqual(['straight_line'])
+    expect(assessQuality(c.shown, c.picks, 400, answers('mixed', 1500)).quality_flags).toEqual(['too_fast'])
   })
   it('none labels every speaker in the round No', () => {
-    const p = picksFor(rounds, r => (r.noneLabel ? 'none' : r.options[0].id), 4000)
-    const labels = buildLabels(rounds, p)
+    const { shown, picks } = play(r => (r.noneLabel ? 'none' : r.options[0].id), 4000)
+    const labels = buildLabels(shown, picks)
     expect(labels).toHaveLength(TOTAL_SPEAKERS)
     expect(labels.every(l => l.label === 'No' && l.basis === 'none_of_these')).toBe(true)
   })
-  it('earbuds or another non-speaker pick labels the speakers shown No (other_item)', () => {
-    const p = picksFor(rounds, r => (r.id === 'workout_gear' ? 'wg_earbuds' : r.options[0].id), 4000)
-    const gym = buildLabels(rounds, p).filter(l => l.round === 'workout_gear')
-    expect(gym).toHaveLength(SCENE_SPEAKERS.workout_gear)
-    expect(gym.every(l => l.label === 'No' && l.basis === 'other_item')).toBe(true)
+  it('a non-speaker pick (e.g. the gaming headset) labels the speakers shown No (other_item)', () => {
+    const { shown, picks } = play(r => r.id === 'home_decor' || r.id === 'home_tv' ? r.options.find(o => o.isSpeaker)!.id : r.id === 'game_setup' ? 'gs_headset' : r.options[0].id, 4000)
+    const game = buildLabels(shown, picks).filter(l => l.round === 'game_setup')
+    expect(game).toHaveLength(SCENE_SPEAKERS.game_setup)
+    expect(game.every(l => l.label === 'No' && l.basis === 'other_item' && l.music === true)).toBe(true)
   })
   it('a speaker picked in a scene is Yes and the other speakers there are No (not_picked)', () => {
-    const p = picksFor(rounds, r => (r.options.find(o => o.isSpeaker) ?? r.options[0]).id, 4000)
-    const beach = buildLabels(rounds, p).filter(l => l.round === 'beach_pack')
+    const { shown, picks } = play(r => (r.options.find(o => o.isSpeaker) ?? r.options[0]).id, 4000)
+    const beach = buildLabels(shown, picks).filter(l => l.round === 'beach_pack')
     expect(beach.filter(l => l.label === 'Yes')).toHaveLength(1)
     expect(beach.filter(l => l.basis === 'not_picked')).toHaveLength(SCENE_SPEAKERS.beach_pack - 1)
   })
