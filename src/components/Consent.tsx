@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Shell } from './ui'
 import { PROJECT_LABEL, CONTACT } from '../config'
-import { supabase, supabaseReady } from '../lib/supabase'
+import { supabase, supabaseProblem, supabaseReady } from '../lib/supabase'
 import { DEMO } from '../lib/demo'
 
 export function Consent({ onStart }: { onStart: () => void }) {
@@ -55,7 +55,13 @@ export function Consent({ onStart }: { onStart: () => void }) {
         </div>
         <div className="mt-5"><Button onClick={onStart} disabled={!adult || !agree}>เริ่มทำแบบทดสอบ</Button></div>
         {DEMO ? <p className="mt-3 rounded-xl bg-sun/30 p-3 text-sm">โหมดเดโม: คำตอบจะเก็บไว้ในเบราว์เซอร์นี้เท่านั้น ไม่ส่งเข้าฐานข้อมูลจริง ดูข้อมูลที่ทำไว้ได้ที่ <a className="underline" href="#admin">หน้าผู้ดูแล</a></p> : null}
-        {!DEMO && !supabaseReady ? <p className="mt-3 text-sm text-coral">ยังไม่ได้ตั้งค่าฐานข้อมูล (ไฟล์ .env.local) คำตอบจะยังไม่ถูกบันทึก</p> : null}
+        {!DEMO && !supabaseReady ? (
+          <p className="mt-3 text-sm text-coral" role="alert">
+            {supabaseProblem === 'invalid'
+              ? 'ค่าการเชื่อมต่อฐานข้อมูลไม่ถูกต้อง (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY) คำตอบจะยังไม่ถูกบันทึก'
+              : 'ยังไม่ได้ตั้งค่าฐานข้อมูล (ไฟล์ .env.local) คำตอบจะยังไม่ถูกบันทึก'}
+          </p>
+        ) : null}
       </section>
     </Shell>
   )
