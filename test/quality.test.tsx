@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { buildRounds, resolveRound, SPEAKERS, SPEAKER_BY_ID, SPEAKER_SCENES, SCENE_SPEAKERS, SCENE_POOL, fitsScene, MUSIC_CUES, TOTAL_SPEAKERS, ROUND_IDS, ACTIVITIES, type Round, type SceneRound } from '../src/data/products'
+import { buildRounds, resolveRound, SPEAKERS, SPEAKER_BY_ID, SPEAKER_SCENES, SCENE_SPEAKERS, SCENE_POOL, fitsScene, MUSIC_CUES, SPEAKER_BRANDS, BRANDS, speakerText, TOTAL_SPEAKERS, ROUND_IDS, ACTIVITIES, type Round, type SceneRound } from '../src/data/products'
 import { ProductIcon } from '../src/components/ProductIcon'
 import { makeRow, playRounds } from './walk'
 import { ITEMS } from '../src/data/questions'
 import type { QuizAnswer } from '../src/lib/mbti'
 import { assessQuality } from '../src/lib/quality'
-import { buildLabels } from '../src/lib/labels'
+import { buildLabels, labelRows, toJsonl, LABEL_COLUMNS } from '../src/lib/labels'
 
 const SPK = /^S\d+$/
 const random = (r: Round) => r.kind === 'check' ? r.expect! : Math.random() < 0.15 && r.noneLabel ? 'none' : r.options[Math.floor(Math.random() * r.options.length)].id
@@ -92,6 +92,62 @@ describe('rounds', () => {
     expect(pg(row.quiz_answers)).toBeLessThan(8000)
     expect(pg(row.product_picks)).toBeLessThan(16000)
     expect(pg(row.speaker_labels)).toBeLessThan(24000)
+  })
+})
+
+describe('brands', () => {
+  // Which kinds of speaker each brand really sells. A card may carry a brand only if it sells that kind.
+  const MAKES: Record<string, string[]> = {
+    JBL: ['portable', 'party', 'soundbar'], Sony: ['portable', 'party', 'soundbar'], LG: ['party', 'soundbar'], Samsung: ['soundbar'],
+    Marshall: ['portable', 'smart', 'party', 'desktop'], Bose: ['portable', 'smart', 'party', 'soundbar', 'bookshelf'], Sonos: ['portable', 'smart', 'soundbar', 'bookshelf'],
+    'Bang & Olufsen': ['portable'], 'Harman Kardon': ['portable', 'desktop'], 'Ultimate Ears': ['portable'], 'Anker Soundcore': ['portable', 'desktop'],
+    Tribit: ['portable', 'desktop'], Xiaomi: ['portable', 'smart', 'soundbar', 'desktop'], Google: ['smart', 'desktop'], Amazon: ['smart', 'desktop'], Apple: ['smart'],
+    Edifier: ['bookshelf', 'desktop', 'soundbar'], Microlab: ['bookshelf', 'desktop'], Yamaha: ['bookshelf', 'soundbar', 'desktop'], KEF: ['bookshelf'],
+    Audioengine: ['bookshelf', 'desktop'], KRK: ['desktop'], Creative: ['bookshelf', 'desktop', 'soundbar'], Logitech: ['bookshelf', 'desktop'],
+    Razer: ['soundbar', 'desktop'], Aiwa: ['party', 'bookshelf', 'soundbar'], Philips: ['party', 'bookshelf', 'soundbar'],
+  }
+  it('every speaker has 2–4 real brands, each one that sells that kind of speaker', () => {
+    for (const s of SPEAKERS) {
+      const list = SPEAKER_BRANDS[s.id]
+      expect(list, s.id).toBeTruthy()
+      expect(list.length, s.id).toBeGreaterThanOrEqual(2)
+      expect(list.length, s.id).toBeLessThanOrEqual(4)
+      expect(new Set(list).size, s.id).toBe(list.length)
+      for (const b of list) expect(MAKES[b], `${s.id} ${b}`).toContain(s.type)
+    }
+    expect(Object.keys(SPEAKER_BRANDS).sort()).toEqual(SPEAKERS.map(s => s.id).sort())
+    expect([...BRANDS].sort()).toEqual(Object.keys(MAKES).sort())
+  })
+  it('each card shows one brand from its list, other items show none, and every listed brand turns up across people', () => {
+    const seen = new Map<string, Set<string>>()
+    for (let n = 0; n < 1500; n++) for (const r of buildRounds()) for (const o of r.options) {
+      if (!o.isSpeaker) { expect(o.brand).toBeUndefined(); continue }
+      expect(SPEAKER_BRANDS[o.id]).toContain(o.brand)
+      if (!seen.has(o.id)) seen.set(o.id, new Set())
+      seen.get(o.id)!.add(o.brand!)
+    }
+    // brand is not tied one-to-one to a model: each model is seen under every brand on its list
+    for (const s of SPEAKERS) expect([...(seen.get(s.id) ?? [])].sort(), s.id).toEqual([...SPEAKER_BRANDS[s.id]].sort())
+  })
+  it('the brand on the card goes into the pick, every label, the labels CSV and the fine-tuning text', () => {
+    const row = makeRow('brand')
+    const cards = new Map<string, string>()
+    for (const l of row.speaker_labels) { expect(SPEAKER_BRANDS[l.item]).toContain(l.brand); cards.set(l.item, l.brand) }
+    for (const p of row.product_picks) {
+      if (p.picked_is_speaker) expect(p.brand).toBe(cards.get(p.picked))
+      else expect(p.brand).toBeUndefined()
+    }
+    expect(LABEL_COLUMNS).toContain('brand')
+    const csv = labelRows([{ ...row, id: 'r1' }])
+    expect(csv.every(c => c.brand === cards.get(c.item_id))).toBe(true)
+    const lines = toJsonl([{ ...row, id: 'r1' }]).trim().split('\n').map(x => JSON.parse(x))
+    for (const j of lines) {
+      const s = SPEAKER_BY_ID[j.meta.item_id]
+      expect(j.meta.brand).toBe(cards.get(s.id))
+      expect(j.input).toContain(`target speaker "${speakerText(s, j.meta.brand)}"`)
+    }
+    expect(speakerText(SPEAKERS[0], 'JBL').startsWith('JBL portable speaker')).toBe(true)
+    expect(speakerText(SPEAKERS[0]).startsWith('portable speaker')).toBe(true)
   })
 })
 

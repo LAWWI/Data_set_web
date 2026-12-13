@@ -11,6 +11,8 @@ export interface Label {
   round: string; kind: string; item: string; label: 'Yes' | 'No'; basis: Basis; ms: number
   /** Steps with a music item: whether it was swapped in for this person (absent in other steps and older rows). */
   music?: boolean
+  /** The brand shown on this speaker's card for this person (absent in rows before 2.4.0). */
+  brand?: string
 }
 
 export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
@@ -24,7 +26,8 @@ export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
       const yes = o.id === p.picked
       const basis: Basis = yes ? 'picked' : none ? 'none_of_these' : p.picked_is_speaker ? 'not_picked' : 'other_item'
       const music = typeof p.music === 'boolean' ? { music: p.music } : {}
-      out.push({ round: r.id, kind: r.kind, item: o.id, label: yes ? 'Yes' : 'No', basis, ms: p.ms, ...music })
+      const brand = o.brand ? { brand: o.brand } : {}
+      out.push({ round: r.id, kind: r.kind, item: o.id, label: yes ? 'Yes' : 'No', basis, ms: p.ms, ...music, ...brand })
     }
   }
   return out
@@ -32,7 +35,7 @@ export function buildLabels(rounds: Round[], picks: Pick[]): Label[] {
 
 type Row = Record<string, any>
 
-export const LABEL_COLUMNS = ['response_id', 'created_at', 'mbti_type', 'age_range', 'round', 'round_kind', 'item_id', 'item_name',
+export const LABEL_COLUMNS = ['response_id', 'created_at', 'mbti_type', 'age_range', 'round', 'round_kind', 'item_id', 'item_name', 'brand',
   'type', 'style', 'sound', 'price', 'feature', 'use', 'size', 'color', 'price_thb', 'label', 'like', 'basis', 'round_ms', 'music_variant',
   'attention_passed', 'median_pick_ms', 'none_rounds', 'quality_flags', 'quality_ok']
 
@@ -44,7 +47,7 @@ export function labelRows(rows: Row[]): Row[] {
     const s = SPEAKER_BY_ID[l.item]
     if (!s) continue
     out.push({ response_id: r.id, created_at: r.created_at, mbti_type: r.mbti_type, age_range: r.age_range, round: l.round, round_kind: l.kind,
-      item_id: s.id, item_name: s.name, type: s.type, style: s.style, sound: s.sound, price: s.price, feature: s.feature, use: s.use, size: s.size, color: s.color,
+      item_id: s.id, item_name: s.name, brand: l.brand ?? '', type: s.type, style: s.style, sound: s.sound, price: s.price, feature: s.feature, use: s.use, size: s.size, color: s.color,
       price_thb: s.thb, label: l.label, like: l.label === 'Yes' ? 1 : 0, basis: l.basis ?? '', round_ms: l.ms ?? '', music_variant: l.music === undefined ? '' : l.music ? 1 : 0,
       attention_passed: r.attention_passed, median_pick_ms: r.median_pick_ms, none_rounds: r.none_rounds,
       quality_flags: flagText(r), quality_ok: r.quality_ok })
@@ -69,7 +72,12 @@ export function cleanRows(rows: Row[]): Row[] {
  */
 export function toJsonl(rows: Row[]): string {
   const lines: string[] = []
-  const uniq = (xs: Label[]) => [...new Set(xs.map(x => x.item))].map(id => `"${speakerText(SPEAKER_BY_ID[id])}"`)
+  // a model is shown once per person, so each item has one brand: the one on its first label
+  const uniq = (xs: Label[]) => {
+    const seen = new Map<string, string | undefined>()
+    for (const x of xs) if (!seen.has(x.item)) seen.set(x.item, x.brand)
+    return [...seen].map(([id, brand]) => `"${speakerText(SPEAKER_BY_ID[id], brand)}"`)
+  }
   for (const r of rows) {
     const labels = ((r.speaker_labels ?? []) as Label[]).filter(l => SPEAKER_BY_ID[l.item])
     for (const t of labels) {
@@ -79,9 +87,9 @@ export function toJsonl(rows: Row[]): string {
       const notLiked = uniq(others.filter(o => o.label === 'No' && !others.some(y => y.item === o.item && y.label === 'Yes')))
       lines.push(JSON.stringify({
         instruction: INSTRUCTION,
-        input: `User personality (MBTI): ${r.mbti_type}\nUser Preference: ${liked.join(', ') || 'none'}\nUser Unpreference: ${notLiked.join(', ') || 'none'}\nWhether the user will like the target speaker "${speakerText(s)}"?`,
+        input: `User personality (MBTI): ${r.mbti_type}\nUser Preference: ${liked.join(', ') || 'none'}\nUser Unpreference: ${notLiked.join(', ') || 'none'}\nWhether the user will like the target speaker "${speakerText(s, t.brand)}"?`,
         output: t.label === 'Yes' ? 'Yes.' : 'No.',
-        meta: { response_id: r.id, round: t.round, round_kind: t.kind, item_id: s.id, basis: t.basis, round_ms: t.ms, music_variant: t.music ?? null,
+        meta: { response_id: r.id, round: t.round, round_kind: t.kind, item_id: s.id, brand: t.brand ?? null, basis: t.basis, round_ms: t.ms, music_variant: t.music ?? null,
           attention_passed: r.attention_passed, median_pick_ms: r.median_pick_ms, quality_flags: r.quality_flags ?? [], quality_ok: r.quality_ok },
       }))
     }

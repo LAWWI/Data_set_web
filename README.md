@@ -61,7 +61,7 @@ GitHub จะ merge ให้ก็ต่อเมื่อเช็กที่
 
 ห้าม commit รหัสผู้ดูแล, service-role key หรือรหัสผ่านใดๆ ลงใน repo นี้ ค่า URL และ publishable key ของ Supabase ใส่ได้เพราะเป็นค่าสาธารณะ
 
-## Flow (app 2.3.0)
+## Flow (app 2.4.0)
 1. Consent screen (Thai, PDPA): what is collected and why; 18+ and consent boxes. Nothing is saved before the end.
    About 8–10 minutes in all.
 2. Eight activities, each told as a small story: **แต่งบ้านหลังใหม่**, **จัดมุมทำงาน**, **ทำอาหารมื้อเย็น**,
@@ -136,8 +136,15 @@ an admin export function and a public count function. It is separate from Verdic
 
 ## Data quality
 - Every round that shows speakers has a "none of these" button. Picking it labels every speaker in that round No (`basis = none_of_these`).
-- No speaker model is shown twice to the same person (21 different models out of 60 in catalog `spk-v3`: 10 each of portable,
+- No speaker model is shown twice to the same person (21 different models out of 60 in catalog `spk-v4`: 10 each of portable,
   smart, bookshelf, party, soundbar and desktop speakers, with price, size and colour variety).
+- **Brands (2.4.0, catalog `spk-v4`).** Every speaker card shows a real brand. Each model lists 2–4 brands that really sell that
+  kind of speaker at about that price and look (`SPEAKER_BRANDS` in `src/data/products.ts`); for each person one of them is drawn at
+  random, never from an answer. So one model is seen under different brands across people, and brand is not tied one-to-one to
+  type, sound or price: the data can separate liking a brand from liking the rest of the card. Other items carry no brand.
+  The brand shown is saved in the pick (`brand`), in every label (`brand`), in the labels CSV (`brand` column), in the picks CSV
+  (`picked_brand`) and in the JSONL text (`"JBL portable speaker, …"`, plus `meta.brand`). Rows from before 2.4.0 have no brand.
+  The admin page has a brand table (shown, picked, like rate).
 - One attention-check round (`trip_check`) asks the person to pick the water bottle; `attention_passed` records the result.
 - Time per round and per item page is kept (`ms`). Flags: `failed_attention`, `too_fast` (median pick under 1.5 s, 4+ picks
   under 1 s, whole visit under 120 s, or median item page under 4 s), `same_position` (same spot every round), `all_none`,
@@ -148,7 +155,7 @@ an admin export function and a public count function. It is separate from Verdic
 ## Like / Not Like labels (implicit)
 Nobody is asked "do you like this?" or anything about music. In every scene that shows speakers, the speaker the person
 picks is labelled **Yes** and every other speaker shown in that scene is **No**. Labels are saved per item in
-`speaker_labels` as `{round, kind, item, label, basis, ms, music?}`. Each person gives 21 speaker labels, up to 8 Yes (one per scene).
+`speaker_labels` as `{round, kind, item, label, basis, ms, music?, brand?}`. Each person gives 21 speaker labels, up to 8 Yes (one per scene).
 In a scene a person may pick a non-speaker thing such as the guitar or the headset, which makes the speakers there No (`basis = other_item`).
 Music lovers see a music item beside the speakers in five scenes, so their `other_item` share can be higher: compare
 or split by `music_variant` when training, and the clean JSONL drops `other_item` labels anyway.

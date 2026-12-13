@@ -50,7 +50,8 @@ export function Result({ type, scores, picks, respondent, onRestart, rounds }: {
             {mySpeaker.map(o => o && (
               <div key={o.id} className="flex flex-col items-center rounded-2xl p-3 text-center" style={{ background: `${o.tone}18` }}>
                 <div className="size-16"><ProductIcon icon={o.icon} tone={o.tone} /></div>
-                <span className="mt-2 text-sm font-semibold">{o.name}</span>
+                {o.brand ? <span className="mt-2 text-xs font-bold uppercase tracking-wide text-ink/70">{o.brand}</span> : null}
+                <span className={`${o.brand ? 'mt-0.5' : 'mt-2'} text-sm font-semibold`}>{o.name}</span>
               </div>
             ))}
           </div>

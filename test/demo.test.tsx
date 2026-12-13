@@ -47,7 +47,7 @@ describe.runIf(import.meta.env.VITE_DEMO === '1')('demo mode: full participant f
     expect(row.age_range).toBe('23–29')
     expect(row.speaker_labels).toHaveLength(TOTAL_SPEAKERS)
     expect(row.speaker_labels.filter((l: any) => l.label === 'Yes')).toHaveLength(8)
-    expect(row.catalog_version).toBe('spk-v3'); expect(row.attention_passed).toBe(true); expect(Array.isArray(row.quality_flags)).toBe(true)
+    expect(row.catalog_version).toBe('spk-v4'); expect(row.attention_passed).toBe(true); expect(Array.isArray(row.quality_flags)).toBe(true)
     for (const f of ['speaker_type','speaker_style','speaker_sound','speaker_price','speaker_feature','speaker_use']) expect(row[f]).toBeTruthy()
     expect(row).not.toHaveProperty('name'); expect(row).not.toHaveProperty('email')
     

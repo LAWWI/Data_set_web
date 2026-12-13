@@ -48,7 +48,7 @@ export function playRounds(rounds: Round[], how: (r: Round, k: number) => string
     const o = r.options.find(x => x.id === picked)
     shown.push(r)
     picks.push({ round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked,
-      picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: ms(k),
+      picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: ms(k), ...(o?.brand ? { brand: o.brand } : {}),
       ...(r.link ? { built_on: r.builtOn ?? null } : {}), ...(r.musicSwap ? { music: r.music ?? null } : {}) })
   })
   return { shown, picks }
