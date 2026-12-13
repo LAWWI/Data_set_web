@@ -8,3 +8,5 @@ test/captured_row.json
 test/*.sql
 *.log
 .DS_Store
+test-results
+*.tsbuildinfo

@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ACTIVITIES, AGE_RANGES, NONE_ID, SCREENS, type Option, type Round } from '../data/products'
+import { ITEM_BY_ID, ITEMS } from '../data/questions'
+import { leanOf, type QuizAnswer } from '../lib/mbti'
+import { PickStep, type Pick } from './Products'
+import { ProductIcon } from './ProductIcon'
+import { Button, Shell } from './ui'
+
+const shuffle = <T,>(a: T[]): T[] => {
+  const r = [...a]
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]] }
+  return r
+}
+
+const SCALE = [1, 2, 3, 4, 5]
+
+/** The whole test: 4 activities, each mixing personality items with things to pick. */
+export function Journey({ rounds, onDone, saving, error }: {
+  rounds: Round[]
+  onDone: (answers: QuizAnswer[], picks: Pick[], age: string | null) => void
+  saving: boolean
+  error: string | null
+}) {
+  const orders = useMemo(() => Object.fromEntries(rounds.map(r => [r.id, shuffle(r.options)])), [rounds])
+  const [idx, setIdx] = useState(0)
+  const [answers, setAnswers] = useState<Record<string, QuizAnswer>>({})
+  const [picks, setPicks] = useState<Record<string, Pick>>({})
+  const [age, setAge] = useState<string | null>(null)
+  const shownAt = useRef(performance.now())
+  useEffect(() => { shownAt.current = performance.now(); window.scrollTo(0, 0) }, [idx])
+
+  const total = SCREENS.length + 1
+  const screen = SCREENS[idx]
+  const back = idx > 0 ? <button className="mt-6 min-h-11 text-sm text-ink/60 underline" onClick={() => setIdx(idx - 1)}>ย้อนกลับ</button> : null
+
+  if (!screen) {
+    const ordered = rounds.map(r => picks[r.id]).filter(Boolean)
+    const quiz = ITEMS.map(i => answers[i.id]).filter(Boolean)
+    return (
+      <Shell step={total} total={total}>
+        <h2 className="font-display text-3xl">ครบทุกกิจกรรมแล้ว!</h2>
+        <p className="mt-2 text-ink/80">ช่วงอายุของคุณ (ไม่บังคับ ข้ามได้)</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {AGE_RANGES.map(a => (
+            <button key={a} onClick={() => setAge(age === a ? null : a)}
+              className={`min-h-11 rounded-full border-2 px-5 ${age === a ? 'border-plum bg-plum text-white' : 'border-ink/15 bg-white'}`}>{a}</button>
+          ))}
+        </div>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Button onClick={() => onDone(quiz, ordered, age)} disabled={saving}>{saving ? 'กำลังบันทึก…' : 'ดูผลบุคลิกภาพของฉัน'}</Button>
+          <Button variant="ghost" onClick={() => setIdx(idx - 1)} disabled={saving}>ย้อนกลับ</Button>
+        </div>
+        {error ? <p className="mt-4 rounded-xl bg-coral/10 p-3 text-coral" role="alert">{error}</p> : null}
+      </Shell>
+    )
+  }
+
+  const act = ACTIVITIES.find(a => a.id === screen.activity)!
+  const actNo = ACTIVITIES.indexOf(act) + 1
+  const label = <p className="text-sm font-semibold text-plum">กิจกรรมที่ {actNo} จาก {ACTIVITIES.length} · {act.title}</p>
+
+  if (screen.type === 'intro') {
+    return (
+      <Shell step={idx + 1} total={total}>
+        <section className="rounded-3xl p-6 text-white sm:p-10" style={{ background: act.tone }}>
+          <p className="text-white/80">กิจกรรมที่ {actNo} จาก {ACTIVITIES.length}</p>
+          <div className="mt-3 size-16 rounded-2xl bg-white/90 p-2"><ProductIcon icon={act.icon} tone={act.tone} /></div>
+          <h2 className="mt-3 font-display text-3xl sm:text-4xl">{act.title}</h2>
+          <p className="mt-2 text-lg text-white/90">{act.scene}</p>
+          {actNo === 1 ? <p className="mt-3 text-white/90">ระหว่างทางจะมีข้อความสองฝั่งให้เลือกว่าคุณใกล้ฝั่งไหนมากกว่า ไม่มีถูกหรือผิด ตอบตามที่เป็นตัวคุณจริง ๆ</p> : null}
+        </section>
+        <div className="mt-6 flex flex-wrap items-center gap-3"><Button onClick={() => setIdx(idx + 1)}>เริ่มกิจกรรม</Button></div>
+        {back}
+      </Shell>
+    )
+  }
+
+  if (screen.type === 'items') {
+    const done = screen.items.every(id => answers[id])
+    const set = (id: string, value: number) => {
+      const it = ITEM_BY_ID[id]
+      setAnswers(a => ({ ...a, [id]: { q: id, axis: it.axis, activity: it.activity, value, left: it.left.pole, lean: leanOf(it.left.pole, it.right.pole, value), ms: 0 } }))
+    }
+    const next = () => {
+      const ms = Math.round(performance.now() - shownAt.current)
+      setAnswers(a => ({ ...a, ...Object.fromEntries(screen.items.map(id => [id, { ...a[id], ms }])) }))
+      setIdx(idx + 1)
+    }
+    return (
+      <Shell step={idx + 1} total={total}>
+        {label}
+        <h2 className="mt-1 font-display text-2xl leading-snug sm:text-3xl">ในสถานการณ์นี้ คุณใกล้ฝั่งไหนมากกว่า</h2>
+        <div className="mt-6 space-y-4">
+          {screen.items.map(id => {
+            const it = ITEM_BY_ID[id]
+            const v = answers[id]?.value
+            return (
+              <fieldset key={id} className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-ink/10 sm:p-5" data-item={id}>
+                <legend className="sr-only">{it.left.label} หรือ {it.right.label}</legend>
+                <div className="grid grid-cols-2 gap-3 text-sm sm:text-base">
+                  <p className="font-semibold">{it.left.label}</p>
+                  <p className="text-right font-semibold">{it.right.label}</p>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-1">
+                  {SCALE.map(n => (
+                    <button key={n} onClick={() => set(id, n)} data-value={n} aria-pressed={v === n}
+                      aria-label={n === 3 ? 'ตรงกลาง' : n < 3 ? `ใกล้ฝั่งซ้าย ระดับ ${3 - n}` : `ใกล้ฝั่งขวา ระดับ ${n - 3}`}
+                      className={`flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 transition ${v === n ? 'border-plum bg-plum' : 'border-ink/20 bg-white hover:border-plum'}`}
+                      style={{ width: n === 3 ? 36 : n === 1 || n === 5 ? 52 : 44, height: n === 3 ? 36 : n === 1 || n === 5 ? 52 : 44 }} />
+                  ))}
+                </div>
+              </fieldset>
+            )
+          })}
+        </div>
+        <div className="mt-6"><Button onClick={next} disabled={!done}>ต่อไป</Button></div>
+        {back}
+      </Shell>
+    )
+  }
+
+  const round = rounds.find(r => r.id === screen.round)!
+  const choose = (o: Option | null) => {
+    const ms = Math.round(performance.now() - shownAt.current)
+    const order = orders[round.id]
+    setPicks(p => ({ ...p, [round.id]: {
+      round: round.id, kind: round.kind, activity: round.activity, field: round.field ?? null, shown: order.map(x => x.id),
+      picked: o ? o.id : NONE_ID, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms,
+    } }))
+    setIdx(idx + 1)
+  }
+  return (
+    <Shell step={idx + 1} total={total}>
+      {label}
+      <PickStep round={round} order={orders[round.id]} chosen={picks[round.id]?.picked} onChoose={choose} />
+      {back}
+    </Shell>
+  )
+}

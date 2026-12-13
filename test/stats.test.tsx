@@ -13,9 +13,9 @@ function fake(i: number, careless: boolean) {
     const picked = careless ? (r.noneLabel ? 'none' : r.options[0].id === r.expect ? r.options[1].id : r.options[0].id)
       : r.kind === 'check' ? r.expect! : r.options[(i + k) % 4].id
     const o = r.options.find(x => x.id === picked)
-    return { round: r.id, kind: r.kind, field: r.field ?? null, shown: r.options.map(x => x.id), picked, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: careless ? 400 : 2500 + k * 300 }
+    return { round: r.id, kind: r.kind, activity: r.activity, field: r.field ?? null, shown: r.options.map(x => x.id), picked, picked_value: o?.value ?? null, picked_is_speaker: Boolean(o?.isSpeaker), ms: careless ? 400 : 2500 + k * 300 }
   })
-  const dur = careless ? 25 : 150
+  const dur = careless ? 25 : 400
   return { id: `r${i}`, mbti_type: i % 2 ? 'INTJ' : 'ENFP', device: 'mobile', age_range: null, duration_sec: dur, product_picks: picks,
     speaker_labels: buildLabels(rounds, picks), ...assessQuality(rounds, picks, dur) }
 }
@@ -29,10 +29,10 @@ describe('dataset stats', () => {
     expect(s.attention.passed).toBe(8); expect(s.attention.pct).toBe(80)
     expect(s.flags.find(f => f.key === 'too_fast')!.n).toBe(2)
     expect(s.flags.find(f => f.key === 'all_none')!.n).toBe(2)
-    expect(s.labels.total).toBe(300)
-    expect(s.clean.total).toBeLessThanOrEqual(240)
+    expect(s.labels.total).toBe(380)
+    expect(s.clean.total).toBeLessThanOrEqual(304)
     expect(s.clean.yes + s.clean.no).toBe(s.clean.total)
-    expect(s.speakers.reduce((a, x) => a + x.shown, 0)).toBe(300)
+    expect(s.speakers.reduce((a, x) => a + x.shown, 0)).toBe(380)
     expect(s.positions.reduce((a, p) => a + p.n, 0)).toBe(s.time.picks - s.none.none)
     expect(s.mbti.find(m => m.key === 'INTJ')!.n + s.mbti.find(m => m.key === 'ENFP')!.n).toBe(10)
     const t = statsText(s)

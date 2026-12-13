@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Consent } from './components/Consent'
-import { Quiz } from './components/Quiz'
-import { Products, type Pick } from './components/Products'
+import { Journey } from './components/Journey'
+import type { Pick } from './components/Products'
 import { Result } from './components/Result'
 import { Admin } from './components/Admin'
-import { scoreQuiz, TOTAL_QUESTIONS, type QuizAnswer } from './lib/mbti'
-import { buildRounds, ROUND_IDS, CATALOG_VERSION } from './data/products'
+import { scoreQuiz, type QuizAnswer } from './lib/mbti'
+import { buildRounds, CATALOG_VERSION } from './data/products'
 import { buildLabels } from './lib/labels'
 import { assessQuality } from './lib/quality'
 import { supabase, supabaseReady, TABLE } from './lib/supabase'
@@ -13,8 +13,7 @@ import { respondentId, deviceKind } from './lib/anon'
 import { APP_VERSION, CONSENT_VERSION } from './config'
 import { DEMO, demoSave } from './lib/demo'
 
-type Stage = 'consent' | 'quiz' | 'products' | 'result'
-const TOTAL_STEPS = TOTAL_QUESTIONS + ROUND_IDS.length + 1
+type Stage = 'consent' | 'journey' | 'result'
 
 export default function App() {
   const [isAdmin, setIsAdmin] = useState(location.hash === '#admin')
@@ -33,14 +32,15 @@ export default function App() {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  useEffect(() => { window.scrollTo(0, 0) }, [stage, quiz.length])
+  useEffect(() => { window.scrollTo(0, 0) }, [stage])
 
   if (isAdmin) return <Admin />
 
   const { type, scores } = scoreQuiz(quiz)
 
-  const submit = async (p: Pick[], age: string | null) => {
+  const submit = async (answers: QuizAnswer[], p: Pick[], age: string | null) => {
     setSaving(true); setError(null)
+    const { type, scores } = scoreQuiz(answers)
     const val = (field: string) => p.find(x => x.field === field)?.picked_value ?? null
     const mixed = p.filter(x => x.kind === 'mixed')
     const duration_sec = Math.round((performance.now() - startedAt.current) / 1000)
@@ -50,7 +50,7 @@ export default function App() {
       consent_at: consentAt.current,
       mbti_type: type,
       axis_scores: scores,
-      quiz_answers: quiz,
+      quiz_answers: answers,
       product_picks: p,
       speaker_type: val('speaker_type'),
       speaker_style: val('speaker_style'),
@@ -65,7 +65,7 @@ export default function App() {
       age_range: age,
       device: deviceKind(),
       duration_sec,
-      ...assessQuality(rounds, p, duration_sec),
+      ...assessQuality(rounds, p, duration_sec, answers),
       app_version: APP_VERSION,
     }
     if (DEMO) demoSave(row)
@@ -79,6 +79,7 @@ export default function App() {
       }
     }
     setSaving(false)
+    setQuiz(answers)
     setPicks(p)
     setStage('result')
   }
@@ -86,9 +87,8 @@ export default function App() {
   if (stage === 'consent') return <Consent onStart={() => {
     consentAt.current = new Date().toISOString()
     startedAt.current = performance.now()
-    setStage('quiz')
+    setStage('journey')
   }} />
-  if (stage === 'quiz') return <Quiz totalSteps={TOTAL_STEPS} onDone={a => { setQuiz(a); setStage('products') }} />
-  if (stage === 'products') return <Products rounds={rounds} stepOffset={TOTAL_QUESTIONS} totalSteps={TOTAL_STEPS} saving={saving} error={error} onDone={submit} />
+  if (stage === 'journey') return <Journey rounds={rounds} saving={saving} error={error} onDone={submit} />
   return <Result rounds={rounds} type={type} scores={scores} picks={picks} respondent={rid.current} onRestart={() => { setRounds(buildRounds()); setQuiz([]); setPicks([]); setStage('consent') }} />
 }

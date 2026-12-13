@@ -60,6 +60,42 @@ export function ProductIcon({ icon, tone }: { icon: string; tone: string }) {
         return <><rect x="24" y="8" width="16" height="30" rx="8" fill={tone} {...s} /><path d="M16 30a16 16 0 0 0 32 0M32 46v10M24 56h16" fill="none" {...s} /></>
       case 'feat_link':
         return <><rect x="6" y="20" width="22" height="24" rx="5" fill={tone} {...s} /><rect x="36" y="20" width="22" height="24" rx="5" fill={tone} {...s} /><path d="M28 32h8" {...s} strokeDasharray="2 3" /><circle cx="17" cy="32" r="5" fill="#fff" {...s} /><circle cx="47" cy="32" r="5" fill="#fff" {...s} /></>
+      case 'spk_soundbar':
+        return <><rect x="4" y="26" width="56" height="14" rx="7" fill={tone} {...s} /><path d="M14 33h36" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeDasharray="1 5" /><path d="M20 40v6M44 40v6" {...s} /></>
+      case 'spk_desktop':
+        return <><rect x="8" y="14" width="18" height="34" rx="4" fill={tone} {...s} /><rect x="38" y="14" width="18" height="34" rx="4" fill={tone} {...s} /><circle cx="17" cy="36" r="5" fill="#fff" {...s} /><circle cx="47" cy="36" r="5" fill="#fff" {...s} /><path d="M4 52h56" {...s} /></>
+      case 'swatch':
+        return <><rect x="8" y="8" width="48" height="48" rx="12" fill={tone} {...s} /><path d="M16 44c8-4 24-4 32 0" fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={3} strokeLinecap="round" /></>
+      case 'rug':
+        return <><rect x="8" y="16" width="48" height="32" rx="3" fill={tone} {...s} /><rect x="16" y="23" width="32" height="18" rx="2" fill="none" stroke="#fff" strokeWidth={2.5} /><path d="M8 20H4M8 28H4M8 36H4M8 44H4M56 20h4M56 28h4M56 36h4M56 44h4" {...s} /></>
+      case 'frame':
+        return <><rect x="10" y="10" width="44" height="44" rx="3" fill="#fff" {...s} /><rect x="17" y="17" width="30" height="30" fill={tone} {...s} /><path d="M17 41l9-10 7 7 5-5 9 9" fill="none" stroke="#fff" strokeWidth={2.5} /></>
+      case 'candle':
+        return <><path d="M32 8c5 6 5 10 0 14-5-4-5-8 0-14z" fill="#ffc845" {...s} /><rect x="20" y="24" width="24" height="32" rx="4" fill={tone} {...s} /></>
+      case 'bag':
+        return <><path d="M22 20v-4a10 10 0 0 1 20 0v4" fill="none" {...s} /><rect x="12" y="20" width="40" height="36" rx="8" fill={tone} {...s} /><rect x="22" y="34" width="20" height="10" rx="3" fill="#fff" {...s} /></>
+      case 'bottle':
+        return <><rect x="26" y="6" width="12" height="8" rx="2" fill="#fff" {...s} /><rect x="20" y="14" width="24" height="44" rx="8" fill={tone} {...s} /></>
+      case 'hat':
+        return <><path d="M18 36c0-12 6-20 14-20s14 8 14 20z" fill={tone} {...s} /><path d="M6 38c10 6 42 6 52 0-8-4-44-4-52 0z" fill={tone} {...s} /></>
+      case 'glasses':
+        return <><circle cx="18" cy="34" r="11" fill={tone} {...s} /><circle cx="46" cy="34" r="11" fill={tone} {...s} /><path d="M29 32c2-2 4-2 6 0M7 30L4 24M57 30l3-6" fill="none" {...s} /></>
+      case 'cards':
+        return <><rect x="12" y="14" width="26" height="36" rx="4" fill="#fff" {...s} transform="rotate(-10 25 32)" /><rect x="26" y="14" width="26" height="36" rx="4" fill={tone} {...s} transform="rotate(8 39 32)" /></>
+      case 'bulb':
+        return <><path d="M32 8a16 16 0 0 0-9 29c2 2 3 5 3 7h12c0-2 1-5 3-7a16 16 0 0 0-9-29z" fill={tone} {...s} /><path d="M26 50h12M28 56h8" {...s} /></>
+      case 'window':
+        return <><rect x="10" y="8" width="44" height="48" rx="3" fill={tone} {...s} /><path d="M32 8v48M10 32h44" {...s} /><circle cx="44" cy="18" r="4" fill="#ffc845" /></>
+      case 'mug':
+        return <><path d="M12 18h32v28a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z" fill={tone} {...s} /><path d="M44 24h4a7 7 0 0 1 0 14h-4" fill="none" {...s} /><path d="M22 6c-2 4 2 6 0 10M32 6c-2 4 2 6 0 10" fill="none" {...s} /></>
+      case 'figure':
+        return <><circle cx="32" cy="18" r="10" fill={tone} {...s} /><path d="M20 54c0-14 4-22 12-22s12 8 12 22z" fill={tone} {...s} /><rect x="14" y="54" width="36" height="4" rx="2" fill="#fff" {...s} /></>
+      case 'clock':
+        return <><circle cx="32" cy="32" r="22" fill={tone} {...s} /><circle cx="32" cy="32" r="16" fill="#fff" {...s} /><path d="M32 22v10l7 5" fill="none" {...s} /></>
+      case 'food':
+        return <><ellipse cx="32" cy="40" rx="26" ry="10" fill="#fff" {...s} /><path d="M14 38c0-10 8-16 18-16s18 6 18 16z" fill={tone} {...s} /><circle cx="26" cy="30" r="2" fill="#fff" /><circle cx="36" cy="28" r="2" fill="#fff" /></>
+      case 'home':
+        return <><path d="M8 30L32 10l24 20" fill="none" {...s} /><path d="M14 26v28h36V26" fill={tone} {...s} /><rect x="27" y="38" width="10" height="16" fill="#fff" {...s} /></>
       default:
         return <rect x="12" y="12" width="40" height="40" rx="8" fill={tone} {...s} />
     }

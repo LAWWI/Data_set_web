@@ -35,7 +35,7 @@ function Bars({ data, color = 'var(--color-plum)', ref25 }: { data: Count[]; col
           <span className="truncate" title={d.label}>{d.label}</span>
           <span className="relative h-4 rounded bg-ink/5">
             <span className="absolute inset-y-0 left-0 rounded" style={{ width: `${(d.pct / max) * 100}%`, background: color }} />
-            {ref25 ? <span className="absolute inset-y-[-3px] w-0.5 bg-ink/50" style={{ left: `${(25 / max) * 100}%` }} title="25%" /> : null}
+            {ref25 ? <span className="absolute inset-y-[-3px] w-0.5 bg-ink/50" style={{ left: `${(17 / max) * 100}%` }} title="≈17% (1 ใน 6)" /> : null}
           </span>
           <span className="text-right tabular-nums">{d.n.toLocaleString('th-TH')} · {d.pct}%</span>
         </li>
@@ -114,7 +114,7 @@ export function Analytics({ rows }: { rows: Row[] }) {
         <Card title="เวลาที่ใช้ต่อรอบ" note={`มัธยฐาน ${(s.time.median / 1000).toFixed(1)} วิ · ควอไทล์ 1–3: ${(s.time.p25 / 1000).toFixed(1)}–${(s.time.p75 / 1000).toFixed(1)} วิ`}>
           <Bars data={s.timeBins} color="var(--color-mint)" />
         </Card>
-        <Card title="ตำแหน่งที่ถูกเลือก" note={`ลำดับการ์ดสุ่มทุกรอบ ถ้าไม่มีอคติตำแหน่งควรใกล้ 25% (เส้นดำ) · กด "ไม่ชอบสักตัว" ${s.none.pct}% ของรอบ`}>
+        <Card title="ตำแหน่งที่ถูกเลือก" note={`ลำดับการ์ดสุ่มทุกรอบ ส่วนใหญ่มี 6 ตัวเลือก ถ้าไม่มีอคติตำแหน่งควรใกล้ 17% (เส้นดำ) · กด "ไม่ถูกใจสักอัน" ${s.none.pct}% ของรอบ`}>
           <Bars data={s.positions} ref25 />
         </Card>
       </div>

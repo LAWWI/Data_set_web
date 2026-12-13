@@ -18,7 +18,7 @@ const FLAG_TH: Record<string, string> = {
 const BASIS_TH: Record<string, string> = {
   picked: 'Yes: เลือกตัวนี้',
   not_picked: 'No: เลือกลำโพงตัวอื่น',
-  none_of_these: 'No: กดไม่ชอบสักตัว',
+  none_of_these: 'No: กดไม่ถูกใจสักอัน',
   other_item: 'No: เลือกของอื่นแทนลำโพง',
 }
 const TIME_BINS: [string, number, number][] = [
@@ -80,10 +80,10 @@ export function computeStats(rows: Row[]) {
   })
   const time = { picks: times.length, p25: quantile(times, 0.25), median: quantile(times, 0.5), p75: quantile(times, 0.75) }
 
-  const withNone = picks.filter(p => p.kind === 'speaker' || p.kind === 'mixed')
+  const withNone = picks.filter(p => p.kind !== 'check')
   const noneN = withNone.filter(p => p.picked === 'none').length
   const posPicks = picks.filter(p => p.picked !== 'none' && Array.isArray(p.shown) && p.shown.indexOf(p.picked) >= 0)
-  const positions = counts(['1', '2', '3', '4'], posPicks.map(p => String(p.shown.indexOf(p.picked) + 1)), k => `ช่องที่ ${k}`)
+  const positions = counts(['1', '2', '3', '4', '5', '6', '7', '8'], posPicks.map(p => String(p.shown.indexOf(p.picked) + 1)), k => `ช่องที่ ${k}`)
 
   const durations = rows.map(r => Number(r.duration_sec)).filter(x => Number.isFinite(x)).sort((a, b) => a - b)
   const devices = counts(['mobile', 'tablet', 'desktop'], rows.map(r => r.device))
@@ -110,8 +110,8 @@ export function statsText(s: Stats): string {
   L.push(`ป้ายชุดคุณภาพดี ${s.clean.total} · Yes ${s.clean.yes} (${s.clean.yesPct}%) · No ${s.clean.no}`)
   L.push(`ลำโพงที่ถูกแสดงอย่างน้อย 1 ครั้ง ${s.coverage.seen}/${s.coverage.catalog} รุ่น · แสดงต่อรุ่น ต่ำสุด ${s.coverage.min} สูงสุด ${s.coverage.max} เฉลี่ย ${s.coverage.mean}`)
   L.push(`เวลาต่อรอบ: มัธยฐาน ${(s.time.median / 1000).toFixed(1)} วิ (ควอไทล์ 1 ${(s.time.p25 / 1000).toFixed(1)} วิ, ควอไทล์ 3 ${(s.time.p75 / 1000).toFixed(1)} วิ) จาก ${s.time.picks} รอบ`)
-  L.push(`กด "ไม่ชอบสักตัว" ${s.none.none}/${s.none.rounds} รอบ (${s.none.pct}%)`)
-  L.push(`ตำแหน่งที่เลือก: ${s.positions.map(p => `${p.label} ${p.pct}%`).join(', ')} (ค่าคาดหวังถ้าไม่มีอคติตำแหน่ง ≈ 25%)`)
+  L.push(`กด "ไม่ถูกใจสักอัน" ${s.none.none}/${s.none.rounds} รอบ (${s.none.pct}%)`)
+  L.push(`ตำแหน่งที่เลือก: ${s.positions.map(p => `${p.label} ${p.pct}%`).join(', ')} (ช่องที่ 1–6 มีทุกรอบ ช่องที่ 7–8 มีเฉพาะรอบ 8 ตัวเลือก)`)
   L.push(`บุคลิกภาพ: ${s.mbti.filter(m => m.n).map(m => `${m.key} ${m.n} (${m.pct}%)`).join(', ') || '-'}`)
   return L.join('\n')
 }
